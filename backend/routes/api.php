@@ -149,6 +149,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('property-cats',           [SettingController::class, 'propertyCats']);
         Route::post('property-cats',          [SettingController::class, 'storePropertyCat']);
         Route::delete('property-cats/{propertyCat}', [SettingController::class, 'destroyPropertyCat']);
+        Route::put('property-cats/{propertyCat}', [SettingController::class, 'updatePropertyCat']);
+        Route::put('property-cats/{propertyCat}/users', [SettingController::class, 'updatePropertyCatUsers']);
+        Route::get('users',                   [SettingController::class, 'users']);
+        Route::put('users/{user}/phone',      [SettingController::class, 'updateUserPhone']);
         Route::get('property-statuses',       [SettingController::class, 'propertyStatuses']);
         Route::get('request-statuses',        [SettingController::class, 'requestStatuses']);
         Route::get('contract-statuses',       [SettingController::class, 'contractStatuses']);

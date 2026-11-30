@@ -60,12 +60,30 @@ export interface NotificationSettings {
  */
 export type LookupScope = 'إيجار' | 'بيع';
 
-/** A property-category lookup row, with the list(s) it appears in. */
+/** A user as offered by the category-assignment picker (GET /api/lookups/users). */
+export interface AssignableUser {
+  id: number;
+  name: string;
+  /** Null or empty when the user has no number on file — such a user cannot be assigned. */
+  phone: string | null;
+  is_active: boolean;
+}
+
+/** A user assigned to a category, as carried on each PropertyCat row. */
+export interface CategoryUser {
+  id: number;
+  name: string;
+  phone: string | null;
+}
+
+/** A property-category lookup row, with the list(s) it appears in and its users. */
 export interface PropertyCat {
   id: number;
   name: string;
   for_rental: boolean;
   for_sale: boolean;
+  /** The users responsible for the category; shared by both sides of a shared row. */
+  users: CategoryUser[];
 }
 
 /** A payment-type lookup row. */
@@ -217,8 +235,34 @@ export const settingsService = {
    * Add a category to one side's list. POST /api/lookups/property-cats
    * A name already on the other side is added to this one, not duplicated.
    */
-  createPropertyCat(name: string, listingType: LookupScope): Promise<PropertyCat> {
-    return apiClient.post<PropertyCat>('/lookups/property-cats', { name, listing_type: listingType });
+  createPropertyCat(name: string, listingType: LookupScope, userIds: number[]): Promise<PropertyCat> {
+    return apiClient.post<PropertyCat>('/lookups/property-cats', { name, listing_type: listingType, user_ids: userIds });
+  },
+
+  /**
+   * Rename a category and replace its users. PUT /api/lookups/property-cats/{id}
+   * The row is shared by both sides, so the change shows on both cards.
+   */
+  updatePropertyCat(id: number, name: string, userIds: number[]): Promise<PropertyCat> {
+    return apiClient.put<PropertyCat>(`/lookups/property-cats/${id}`, { name, user_ids: userIds });
+  },
+
+  /**
+   * Replace the users responsible for a category. PUT /api/lookups/property-cats/{id}/users
+   * The backend refuses any user without a phone number (422).
+   */
+  setPropertyCatUsers(id: number, userIds: number[]): Promise<PropertyCat> {
+    return apiClient.put<PropertyCat>(`/lookups/property-cats/${id}/users`, { user_ids: userIds });
+  },
+
+  /** Every system user, for the category-assignment picker. GET /api/lookups/users */
+  listAssignableUsers(): Promise<AssignableUser[]> {
+    return apiClient.get<AssignableUser[]>('/lookups/users');
+  },
+
+  /** Record a phone for a user who has none. PUT /api/lookups/users/{id}/phone */
+  setUserPhone(id: number, phone: string): Promise<AssignableUser> {
+    return apiClient.put<AssignableUser>(`/lookups/users/${id}/phone`, { phone });
   },
 
   /**

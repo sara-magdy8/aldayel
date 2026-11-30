@@ -87,6 +87,7 @@ class ClientController extends Controller
                 });
             }
             if ($vals = $this->mappedValues([Client::class, 'typeValue'], $request->type)) $query->whereIn('type', $vals);
+            if ($vals = $this->mappedValues([Client::class, 'statusValue'], $request->status)) $query->whereIn('status', $vals);
             // Excluded here so the prepended copy below is not a duplicate.
             if ($include) $query->where('id', '!=', $include);
 
@@ -202,10 +203,11 @@ class ClientController extends Controller
             $client->requests()->exists() ||
             $client->rentalContracts()->exists() ||
             $client->saleContracts()->exists() ||
-            $client->collections()->exists()
+            $client->collections()->exists() ||
+            $client->soums()->exists()
         ) {
             return response()->json([
-                'message' => 'لا يمكن حذف عميل مرتبط بعقار أو طلب أو عقد أو تحصيل.'
+                'message' => 'لا يمكن حذف عميل مرتبط بعقار أو طلب أو عقد أو تحصيل أو سوم.'
             ], 422);
         }
 

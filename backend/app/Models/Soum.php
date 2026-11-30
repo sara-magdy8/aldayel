@@ -13,7 +13,7 @@ class Soum extends Model
     use HasFactory;
 
     protected $fillable = [
-        'property_id', 'bidder_name', 'soum_date', 'amount',
+        'property_id', 'client_id', 'soum_date', 'amount',
         'soum_type', 'broker_name', 'broker_phone',
         // Set by the controller from the authenticated user, never from input.
         'created_by',
@@ -21,9 +21,9 @@ class Soum extends Model
 
     // The creator is flattened to a name: the full User payload (role appends)
     // has no business in a bid row.
-    protected $appends = ['created_by_name'];
+    protected $appends = ['created_by_name', 'client_name'];
 
-    protected $hidden = ['creator'];
+    protected $hidden = ['creator', 'client'];
 
     protected $casts = [
         // Format-pinned on purpose. A bare `date` cast serialises to UTC, and the
@@ -62,6 +62,18 @@ class Soum extends Model
     public function property()
     {
         return $this->belongsTo(Property::class);
+    }
+
+    /** اسم السوام — the client who placed the bid. */
+    public function client()
+    {
+        return $this->belongsTo(Client::class);
+    }
+
+    /** The bidder's name; null only on old bids that were never linked to a client. */
+    public function getClientNameAttribute(): ?string
+    {
+        return $this->client?->full_name;
     }
 
     public function creator()

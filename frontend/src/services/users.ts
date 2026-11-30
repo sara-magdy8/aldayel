@@ -21,6 +21,8 @@ export interface AppUser {
   id: string;
   name: string;
   email: string;
+  /** Optional contact number; null when the user has none on file. */
+  phone?: string | null;
   role: UserRole;
   /** The role's Arabic label, resolved by the backend from the roles table. */
   role_name?: string;
@@ -47,6 +49,7 @@ export interface UserFilters {
 export interface UserFormData {
   name: string;
   email: string;
+  phone?: string | null; // optional; null clears the stored number
   password?: string; // required on create, omitted/blank keeps the current one on edit
   role: UserRole;
   is_active: boolean;
@@ -70,6 +73,7 @@ function normaliseUser(raw: Record<string, unknown>): AppUser {
     id:         String(raw.id),
     name:       String(raw.name ?? ''),
     email:      String(raw.email ?? ''),
+    phone:      raw.phone ? String(raw.phone) : null,
     role:       (raw.role as UserRole) ?? 'staff',
     role_name:  raw.role_name ? String(raw.role_name) : undefined,
     is_active:  Boolean(raw.is_active),

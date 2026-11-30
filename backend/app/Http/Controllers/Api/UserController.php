@@ -36,7 +36,8 @@ class UserController extends Controller implements HasMiddleware
         if ($request->search) {
             $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('email', 'like', "%{$request->search}%");
+                  ->orWhere('email', 'like', "%{$request->search}%")
+                  ->orWhere('phone', 'like', "%{$request->search}%");
             });
         }
         // Filtered by slug, the same value the payload carries.
@@ -55,6 +56,7 @@ class UserController extends Controller implements HasMiddleware
         $data = $request->validate([
             'name'      => 'required|string|max:255',
             'email'     => 'required|email|unique:users,email',
+            'phone'     => 'nullable|string|max:30',
             'password'  => 'required|string|min:8',
             // Validated against the roles table rather than a hard-coded list, so
             // adding a role is a data change and not a code change.
@@ -76,6 +78,7 @@ class UserController extends Controller implements HasMiddleware
         $data = $request->validate([
             'name'      => 'sometimes|string|max:255',
             'email'     => 'sometimes|email|unique:users,email,' . $user->id,
+            'phone'     => 'nullable|string|max:30',
             'password'  => 'nullable|string|min:8',
             'role'      => 'sometimes|exists:roles,slug',
             'is_active' => 'sometimes|boolean',

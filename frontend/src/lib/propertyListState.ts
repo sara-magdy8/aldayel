@@ -1,4 +1,4 @@
-import { PropertySort, SoumFilter } from '@/services/properties';
+import { PropertySort, SoumFilter, MarketingFilter } from '@/services/properties';
 
 /**
  * A snapshot of the properties list (page + filters), handed to the units page
@@ -24,6 +24,8 @@ export interface PropertyListState {
   maxArea: string;
   /** السوم — عقارات البيع only, so the rental list never sets it. */
   soum?: SoumFilter;
+  /** التسويق — set by both the sale and rental lists. */
+  marketing?: MarketingFilter;
   sort: PropertySort;
 }
 

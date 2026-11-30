@@ -17,7 +17,7 @@ import { Property, ClientRequest } from '@/types';
 import { useLookups } from '@/contexts/LookupsContext';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { downloadPropertyPdf } from '@/lib/propertyPdf';
-import { propertiesService, PropertyFormData, PropertySort, SoumFilter } from '@/services/properties';
+import { propertiesService, PropertyFormData, PropertySort, SoumFilter, MarketingFilter } from '@/services/properties';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { requestsService } from '@/services/requests';
 import { clientsService, ClientOption } from '@/services/clients';
@@ -48,6 +48,13 @@ const SOUM_OPTIONS: { value: SoumFilter; label: string }[] = [
   { value: 'all', label: 'الكل' },
   { value: 'with', label: 'يوجد سوم' },
   { value: 'without', label: 'لا يوجد سوم' },
+];
+
+// التسويق filter — same shape as السوم above; 'all' is never sent.
+const MARKETING_OPTIONS: { value: MarketingFilter; label: string }[] = [
+  { value: 'all', label: 'الكل' },
+  { value: 'done', label: 'تم' },
+  { value: 'pending', label: 'لم يتم' },
 ];
 
 // Ordering options for the list. `newest` is the backend default.
@@ -96,6 +103,7 @@ const SalePropertiesPage = () => {
   const [maxArea, setMaxArea] = useState(restored?.maxArea ?? '');
   // السوم — 'all' unless narrowed to listings that have bids, or that have none.
   const [soumFilter, setSoumFilter] = useState<SoumFilter>(restored?.soum ?? 'all');
+  const [marketingFilter, setMarketingFilter] = useState<MarketingFilter>(restored?.marketing ?? 'all');
   // الترتيب — newest-first unless the user picks another option.
   const [sort, setSort] = useState<PropertySort>(restored?.sort ?? 'newest');
   const [debouncedMinArea, setDebouncedMinArea] = useState(restored?.minArea ?? '');
@@ -150,7 +158,7 @@ const SalePropertiesPage = () => {
   useEffect(() => {
     if (!filtersReady.current) { filtersReady.current = true; return; }
     setCurrentPage(1);
-  }, [statusFilter, categoryFilter, typeFilter, activityFilter, buildingStatusFilter, governorateFilter, areaFilter, ownerFilter, soumFilter, sort]);
+  }, [statusFilter, categoryFilter, typeFilter, activityFilter, buildingStatusFilter, governorateFilter, areaFilter, ownerFilter, soumFilter, marketingFilter, sort]);
 
   // Changing the page size restarts from page 1 — batched with the size change
   // itself so the list refetches once, not twice.
@@ -165,14 +173,14 @@ const SalePropertiesPage = () => {
     const listState: PropertyListState = {
       page: currentPage, perPage, search, status: statusFilter, category: categoryFilter,
       type: typeFilter, activity: activityFilter, buildingStatus: buildingStatusFilter, governorate: governorateFilter,
-      area: areaFilter, owner: ownerFilter, ownerName, minArea, maxArea, soum: soumFilter, sort,
+      area: areaFilter, owner: ownerFilter, ownerName, minArea, maxArea, soum: soumFilter, marketing: marketingFilter, sort,
     };
     navigate(`/properties/${propertyId}/units`, { state: listState });
   };
 
   // ── Filter reset ────────────────────────────────────────────────────────
   const hasActiveFilters =
-    search !== '' || minArea !== '' || maxArea !== '' || sort !== 'newest' || ownerFilter !== '' || soumFilter !== 'all' ||
+    search !== '' || minArea !== '' || maxArea !== '' || sort !== 'newest' || ownerFilter !== '' || soumFilter !== 'all' || marketingFilter !== 'all' ||
     [statusFilter, categoryFilter, typeFilter, activityFilter, buildingStatusFilter, governorateFilter, areaFilter].some(f => f.length > 0);
 
   const resetFilters = () => {
@@ -189,6 +197,7 @@ const SalePropertiesPage = () => {
     setMinArea('');
     setMaxArea('');
     setSoumFilter('all');
+    setMarketingFilter('all');
     setSort('newest');
   };
 
@@ -231,6 +240,7 @@ const SalePropertiesPage = () => {
         owner_id: ownerFilter ? [ownerFilter] : undefined,
         // 'all' means do not narrow, so the key stays out of the query entirely.
         has_soums: soumFilter === 'all' ? undefined : soumFilter === 'with',
+        marketed: marketingFilter === 'all' ? undefined : marketingFilter === 'done',
         min_area: debouncedMinArea !== '' ? Number(debouncedMinArea) : undefined,
         max_area: debouncedMaxArea !== '' ? Number(debouncedMaxArea) : undefined,
         sort,
@@ -245,7 +255,7 @@ const SalePropertiesPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, statusFilter, categoryFilter, typeFilter, activityFilter, buildingStatusFilter, governorateFilter, areaFilter, ownerFilter, soumFilter, debouncedMinArea, debouncedMaxArea, sort, currentPage, perPage]);
+  }, [debouncedSearch, statusFilter, categoryFilter, typeFilter, activityFilter, buildingStatusFilter, governorateFilter, areaFilter, ownerFilter, soumFilter, marketingFilter, debouncedMinArea, debouncedMaxArea, sort, currentPage, perPage]);
 
   useEffect(() => {
     fetchProperties();
@@ -547,6 +557,20 @@ const SalePropertiesPage = () => {
           </Select>
         </div>
 
+        <div className="w-full md:w-40 space-y-1.5">
+          <Label htmlFor="marketing-filter">التسويق</Label>
+          <Select value={marketingFilter} onValueChange={v => setMarketingFilter(v as MarketingFilter)}>
+            <SelectTrigger id="marketing-filter" className="w-full md:w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MARKETING_OPTIONS.map(o => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="w-full md:w-44 space-y-1.5">
           <Label htmlFor="sort-filter">الترتيب</Label>
           <Select value={sort} onValueChange={v => setSort(v as PropertySort)}>
@@ -586,7 +610,7 @@ const SalePropertiesPage = () => {
               <TableHead>التصنيف</TableHead>
              {/* <TableHead>النوع</TableHead> */}
               <TableHead>تم التصوير</TableHead>
-              <TableHead>الأولوية</TableHead>
+              <TableHead>حالة التسويق</TableHead>
               <TableHead>حالة الاشغال</TableHead>
               <TableHead>العنوان</TableHead>
               <TableHead>المساحة</TableHead>
@@ -624,7 +648,9 @@ const SalePropertiesPage = () => {
                   <Badge variant={p.is_filmed ? 'default' : 'secondary'}>{p.is_filmed ? 'نعم' : 'لا'}</Badge>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={p.priority ? 'default' : 'secondary'}>{p.priority ? 'نعم' : 'لا'}</Badge>
+                  <Badge variant={p.marketing_status ? 'default' : 'secondary'}>
+                    {p.marketing_status ? 'تم' : 'لم يتم'}
+                  </Badge>
                 </TableCell>
                 <TableCell>{p.activity || '-'}</TableCell>
                 <TableCell className="max-w-[200px] truncate">{p.address}</TableCell>

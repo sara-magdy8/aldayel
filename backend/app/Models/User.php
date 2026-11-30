@@ -22,6 +22,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'phone',
         'password',
         // `role` is the slug; the mutator below turns it into role_id, so callers
         // (and the API payload) keep speaking in 'admin' / 'staff'.

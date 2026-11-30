@@ -82,6 +82,11 @@ class PropertyController extends Controller
                 ? $query->whereHas('soums')
                 : $query->whereDoesntHave('soums');
         }
+        // التسويق — same contract as has_soums: '1' keeps marketed listings
+        // (تم), '0' the rest (لم يتم), anything else leaves the list alone.
+        if (in_array($request->marketed, ['0', '1'], true)) {
+            $query->where('marketing_status', $request->marketed === '1');
+        }
         if (is_numeric($request->min_area)) $query->where('area', '>=', (float) $request->min_area);
         if (is_numeric($request->max_area)) $query->where('area', '<=', (float) $request->max_area);
         if ($request->search) {
@@ -535,7 +540,7 @@ class PropertyController extends Controller
      */
     public function viewData(Property $property)
     {
-        return response()->json(PropertyPresenter::detail($property, respectVisibility: false));
+        return response()->json(PropertyPresenter::detail($property->load('propertyCat.users'), respectVisibility: false));
     }
 
     /**

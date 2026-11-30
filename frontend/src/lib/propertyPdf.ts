@@ -44,6 +44,15 @@ function row(label: string, value?: string | number | null): string {
   return `<tr><td class="lbl">${esc(label)}</td><td class="val">${esc(value)}</td></tr>`;
 }
 
+/** A label row with one value per line — skipped when the list is empty. */
+function listRow(label: string, values: string[] | undefined, dir: 'ltr' | 'rtl' = 'rtl'): string {
+  const items = (values ?? []).filter(v => v !== '');
+  if (!items.length) return '';
+  return `<tr><td class="lbl">${esc(label)}</td><td class="val"><div class="lines">${items
+    .map(v => `<div dir="${dir}">${esc(v)}</div>`)
+    .join('')}</div></td></tr>`;
+}
+
 /**
  * A label/link row — skipped when empty.
  *
@@ -71,14 +80,17 @@ function buildHtml(view: PropertyViewData, options: PropertyPdfOptions): string 
   const images = options.images ?? [];
 
   // `price` arrives already resolved by the backend presenter (rent for rentals).
+  // A zero price means "open to bids", so the row is hidden.
+  const isZeroPrice = view.price != null && Number(view.price) === 0;
   const priceRow = row(
     isRental ? 'مبلغ الإيجار' : 'السعر',
-    view.price != null ? `${view.price.toLocaleString()} د.ك` : undefined,
+    view.price != null && !isZeroPrice ? `${view.price.toLocaleString()} د.ك` : undefined,
   );
 
   const lastSoum = isRental ? undefined : lastSoumAmount(options.soums ?? []);
-  // With no price set, the last bid stands in for it and takes its label.
-  const soumRow = row(view.price == null ? 'السعر' : 'السوم',lastSoum != null ? `${lastSoum.toLocaleString()} د.ك` : undefined);
+  // With no price (unset or zero), the last bid stands in for it.
+  const soumLabel = view.price == null || isZeroPrice ? 'السعر على السوم' : 'السوم';
+  const soumRow = row(soumLabel, lastSoum != null ? `${Number(lastSoum).toLocaleString()} د.ك` : undefined);
 
   const imagesHtml = images.length
     ? `<div class="section"><h2>الصور</h2><div class="imgs">${images.map(src => `<img src="${src}" />`).join('')}</div></div>`
@@ -111,7 +123,7 @@ function buildHtml(view: PropertyViewData, options: PropertyPdfOptions): string 
       ${priceRow}
       ${soumRow}
       ${isRental ? row('فترة السماح', view.grace_period) : ''}
-      ${row('رقم التواصل', view.contact)}
+      ${listRow(view.contacts?.length > 1 ? 'أرقام التواصل' : 'رقم التواصل', view.contacts, 'ltr')}
       ${linkRow('رابط الموقع', view.location_link, 'انقر هنا للوصول لرابط الموقع', options.locationQr)}
     </table>
   </div>
@@ -158,6 +170,9 @@ const STYLES = `
   #pdf-root td { padding: 7px 4px; vertical-align: top; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
   #pdf-root td.lbl { color: #6b7280; width: 38%; }
   #pdf-root td.val { font-weight: 600; }
+  /* Each line keeps its own direction (phones are LTR) but sits where the other values do: on the right. */
+  #pdf-root td.val .lines { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+  #pdf-root td.val .lines div { text-align: right; }
   #pdf-root td.val.link { color: #0f766e; word-break: break-all; font-weight: 500; text-decoration: underline; }
   #pdf-root td.val.link .qr { display: block; width: 110px; height: 110px; margin-top: 8px; }
   #pdf-root .desc { font-size: 14px; white-space: pre-wrap; }
@@ -193,6 +208,42 @@ async function renderNode(html: string): Promise<HTMLElement> {
   );
 
   return root;
+}
+
+/**
+ * Keep images whole across page breaks.
+ *
+ * The sheet is rasterised once and sliced into A4 pages at fixed intervals, so
+ * anything sitting across a slice line is cut in two. Before rasterising, walk
+ * the images (and the QR) in document order and, when one straddles a boundary,
+ * push it — and every image on the same grid row — down to the top of the next
+ * page. Later elements are re-measured after each shift, so one pass is enough.
+ *
+ * @param pagePx  One A4 page's height in CSS pixels at the sheet's width.
+ */
+function avoidPageSplits(root: HTMLElement, pagePx: number): void {
+  const GAP = 24; // breathing room below the page's top edge after a push
+  const items = Array.from(root.querySelectorAll<HTMLElement>('.imgs img, .qr'));
+
+  for (const el of items) {
+    const rootTop = root.getBoundingClientRect().top;
+    const r = el.getBoundingClientRect();
+    const top = r.top - rootTop;
+    const bottom = top + r.height;
+    if (r.height >= pagePx) continue; // taller than a page: nothing can keep it whole
+
+    const firstPage = Math.floor(top / pagePx);
+    const lastPage = Math.floor((bottom - 0.5) / pagePx);
+    if (firstPage === lastPage) continue;
+
+    const shift = (firstPage + 1) * pagePx - top + GAP;
+    // Grid cells on the same row share a top; move them together so the row stays aligned.
+    const rowMates = items.filter(o => Math.abs(o.getBoundingClientRect().top - r.top) < 1);
+    for (const mate of rowMates) {
+      const current = parseFloat(mate.style.marginTop || '0');
+      mate.style.marginTop = `${current + shift}px`;
+    }
+  }
 }
 
 /** A link's position within the rendered sheet, in CSS pixels relative to its top-left. */
@@ -249,13 +300,18 @@ export async function downloadPropertyPdf(property: Property, options: PropertyP
 
   const root = await renderNode(buildHtml(view, options));
   try {
-    const linkBoxes = collectLinkBoxes(root);
-    const rootWidthPx = root.getBoundingClientRect().width;
-    const canvas = await html2canvas(root, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
-
     const pdf = new jsPDF('p', 'mm', 'a4');
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
+
+    // The sheet is scaled so its width fills the page, so a page's height in
+    // CSS pixels follows from the A4 ratio. Nudge images off the slice lines
+    // before measuring links or rasterising, since both depend on final layout.
+    const rootWidthPx = root.getBoundingClientRect().width;
+    avoidPageSplits(root, rootWidthPx * (pageH / pageW));
+
+    const linkBoxes = collectLinkBoxes(root);
+    const canvas = await html2canvas(root, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
     const imgW = pageW;
     const imgH = (canvas.height * imgW) / canvas.width;
     const imgData = canvas.toDataURL('image/jpeg', 0.92);

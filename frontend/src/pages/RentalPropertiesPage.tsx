@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { toast } from 'sonner';
 import { Property, ClientRequest } from '@/types';
 import { useLookups } from '@/contexts/LookupsContext';
-import { propertiesService, PropertyFormData, PropertySort } from '@/services/properties';
+import { propertiesService, PropertyFormData, PropertySort, MarketingFilter } from '@/services/properties';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { requestsService } from '@/services/requests';
 import { clientsService, ClientOption } from '@/services/clients';
@@ -45,11 +45,18 @@ const isDefaultStatusFilter = (f: string[]) =>
 // (from / to); an empty input means "unbounded" on that side.
 const AREA_STEP = 10;
 
+// التسويق filter — 'all' is the unset state and is never sent to the backend.
+const MARKETING_OPTIONS: { value: MarketingFilter; label: string }[] = [
+  { value: 'all', label: 'الكل' },
+  { value: 'done', label: 'تم' },
+  { value: 'pending', label: 'لم يتم' },
+];
+
 // Ordering options for the list. `newest` is the backend default.
 const SORT_OPTIONS: { value: PropertySort; label: string }[] = [
-  { value: 'newest',    label: 'من الأحدث' },
-  { value: 'oldest',    label: 'من الأقدم' },
-  { value: 'code_asc',  label: 'كود العقار تصاعدي' },
+  { value: 'newest', label: 'من الأحدث' },
+  { value: 'oldest', label: 'من الأقدم' },
+  { value: 'code_asc', label: 'كود العقار تصاعدي' },
   { value: 'code_desc', label: 'كود العقار تنازلي' },
 ];
 
@@ -89,6 +96,7 @@ const RentalPropertiesPage = () => {
   const [minArea, setMinArea] = useState(restored?.minArea ?? '');
   const [maxArea, setMaxArea] = useState(restored?.maxArea ?? '');
   // الترتيب — newest-first unless the user picks another option.
+  const [marketingFilter, setMarketingFilter] = useState<MarketingFilter>(restored?.marketing ?? 'all');
   const [sort, setSort] = useState<PropertySort>(restored?.sort ?? 'newest');
   const [debouncedMinArea, setDebouncedMinArea] = useState(restored?.minArea ?? '');
   const [debouncedMaxArea, setDebouncedMaxArea] = useState(restored?.maxArea ?? '');
@@ -140,7 +148,7 @@ const RentalPropertiesPage = () => {
   useEffect(() => {
     if (!filtersReady.current) { filtersReady.current = true; return; }
     setCurrentPage(1);
-  }, [statusFilter, categoryFilter, typeFilter, activityFilter, governorateFilter, areaFilter, ownerFilter, sort]);
+  }, [statusFilter, categoryFilter, typeFilter, activityFilter, governorateFilter, areaFilter, ownerFilter, marketingFilter, sort]);
 
   // Changing the page size restarts from page 1 — batched with the size change
   // itself so the list refetches once, not twice.
@@ -155,14 +163,14 @@ const RentalPropertiesPage = () => {
     const listState: PropertyListState = {
       page: currentPage, perPage, search, status: statusFilter, category: categoryFilter,
       type: typeFilter, activity: activityFilter, governorate: governorateFilter,
-      area: areaFilter, owner: ownerFilter, ownerName, minArea, maxArea, sort,
+      area: areaFilter, owner: ownerFilter, ownerName, minArea, maxArea, marketing: marketingFilter, sort,
     };
     navigate(`/properties/${propertyId}/units`, { state: listState });
   };
 
   // ── Filter reset ────────────────────────────────────────────────────────
   const hasActiveFilters =
-    search !== '' || minArea !== '' || maxArea !== '' || sort !== 'newest' || ownerFilter !== '' ||
+    search !== '' || minArea !== '' || maxArea !== '' || sort !== 'newest' || ownerFilter !== '' || marketingFilter !== 'all' ||
     !isDefaultStatusFilter(statusFilter) ||
     [categoryFilter, typeFilter, activityFilter, governorateFilter, areaFilter].some(f => f.length > 0);
 
@@ -178,6 +186,7 @@ const RentalPropertiesPage = () => {
     setOwnerName('');
     setMinArea('');
     setMaxArea('');
+    setMarketingFilter('all');
     setSort('newest');
   };
 
@@ -217,6 +226,8 @@ const RentalPropertiesPage = () => {
         governorate_id: governorateFilter,
         area_id: areaFilter,
         owner_id: ownerFilter ? [ownerFilter] : undefined,
+        // 'all' means do not narrow, so the key stays out of the query entirely.
+        marketed: marketingFilter === 'all' ? undefined : marketingFilter === 'done',
         min_area: debouncedMinArea !== '' ? Number(debouncedMinArea) : undefined,
         max_area: debouncedMaxArea !== '' ? Number(debouncedMaxArea) : undefined,
         sort,
@@ -231,7 +242,7 @@ const RentalPropertiesPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, statusFilter, categoryFilter, typeFilter, activityFilter, governorateFilter, areaFilter, ownerFilter, debouncedMinArea, debouncedMaxArea, sort, currentPage, perPage]);
+  }, [debouncedSearch, statusFilter, categoryFilter, typeFilter, activityFilter, governorateFilter, areaFilter, ownerFilter, marketingFilter, debouncedMinArea, debouncedMaxArea, sort, currentPage, perPage]);
 
   useEffect(() => {
     fetchProperties();
@@ -271,7 +282,11 @@ const RentalPropertiesPage = () => {
       setEditingProperty(null);
     } catch (err) {
       const message = (err as { message?: string })?.message;
-      toast.error(message || 'فشل حفظ العقار');
+      if (message === 'Server Error') {
+        toast.error('حدث خطأ بالخادم، من فضلك حاول مرة أخرى أو تواصل مع الدعم إذا استمرت المشكلة');
+      } else {
+        toast.error(message || 'فشل حفظ العقار');
+      }
     }
   };
 
@@ -515,6 +530,20 @@ const RentalPropertiesPage = () => {
           </div>
         </div>
 
+        <div className="w-full md:w-40 space-y-1.5">
+          <Label htmlFor="marketing-filter">التسويق</Label>
+          <Select value={marketingFilter} onValueChange={v => setMarketingFilter(v as MarketingFilter)}>
+            <SelectTrigger id="marketing-filter" className="w-full md:w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MARKETING_OPTIONS.map(o => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="w-full md:w-44 space-y-1.5">
           <Label htmlFor="sort-filter">الترتيب</Label>
           <Select value={sort} onValueChange={v => setSort(v as PropertySort)}>
@@ -550,7 +579,7 @@ const RentalPropertiesPage = () => {
               <TableHead>مبلغ الإيجار</TableHead>
               <TableHead>حالة التسويق</TableHead>
               <TableHead>الحالة</TableHead>
-            {/*  <TableHead>تاريخ الإضافة</TableHead> */}
+              {/*  <TableHead>تاريخ الإضافة</TableHead> */}
               <TableHead>الإجراءات</TableHead>
             </TableRow>
           </TableHeader>
@@ -592,7 +621,7 @@ const RentalPropertiesPage = () => {
                 <TableCell>
                   <Badge variant="secondary" className={statusColors[p.status]}>{p.status}</Badge>
                 </TableCell>
-               {/* <TableCell>{formatDateTime(p.created_at)}</TableCell> */}
+                {/* <TableCell>{formatDateTime(p.created_at)}</TableCell> */}
                 <TableCell>
                   <div className="flex items-center gap-1">
                     <Button variant="ghost" size="icon" onClick={() => setViewProperty(p)} title="عرض"><Eye size={16} /></Button>

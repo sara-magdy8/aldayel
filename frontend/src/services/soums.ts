@@ -13,7 +13,8 @@ export const SOUM_TYPES: SoumType[] = ['مباشر', SOUM_TYPE_INDIRECT];
 interface RawSoum {
   id: number;
   property_id: number;
-  bidder_name: string;
+  client_id: number | null;
+  client_name: string | null;
   /** `date` cast — arrives as a full ISO timestamp, not YYYY-MM-DD. */
   soum_date: string;
   /** `decimal:3` cast — Laravel hands this back as a string. */
@@ -30,7 +31,9 @@ interface RawSoum {
 export interface Soum {
   id: string;
   property_id: string;
-  bidder_name: string;
+  /** اسم السوام — the bidding client. Missing only on old bids never linked to one. */
+  client_id?: string;
+  client_name?: string;
   /** YYYY-MM-DD, ready for an `<input type="date">`. */
   soum_date: string;
   amount: number;
@@ -48,7 +51,8 @@ function normalise(raw: RawSoum): Soum {
   return {
     id: String(raw.id),
     property_id: String(raw.property_id),
-    bidder_name: raw.bidder_name,
+    client_id: raw.client_id != null ? String(raw.client_id) : undefined,
+    client_name: raw.client_name ?? undefined,
     soum_date: raw.soum_date ? raw.soum_date.slice(0, 10) : '',
     amount: Number(raw.amount),
     soum_type: raw.soum_type,
@@ -62,7 +66,10 @@ function normalise(raw: RawSoum): Soum {
 // ── DTO ────────────────────────────────────────────────────────────────────
 
 export interface SoumFormData {
-  bidder_name: string;
+  /** اسم السوام — required; '' only while the form has no pick yet. */
+  client_id: string;
+  /** Display only — the picker's label for client_id. Ignored by the backend. */
+  client_name?: string;
   soum_date: string;
   amount: number;
   soum_type: SoumType;

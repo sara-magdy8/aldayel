@@ -547,7 +547,7 @@ const PropertyFormDrawer: React.FC<PropertyFormDrawerProps> = ({ open, onOpenCha
               <div>
                 <Label>السعر</Label>
                 <div className="flex items-center gap-2">
-                  <Input type="number" value={form.price || ''} onChange={e => updateField('price', e.target.value ? Number(e.target.value) : undefined)} />
+                  <Input type="number" value={form.price ?? ''} onChange={e => updateField('price', e.target.value ? Number(e.target.value) : undefined)} />
                   <span className="text-sm text-muted-foreground whitespace-nowrap">د.ك</span>
                 </div>
               </div>

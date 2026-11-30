@@ -20,15 +20,15 @@ interface UserFormDialogProps {
 const UserFormDialog: React.FC<UserFormDialogProps> = ({ open, onOpenChange, user, roles, onSave }) => {
   const isEdit = !!user;
   const [form, setForm] = useState({
-    name: '', email: '', password: '', role: 'staff' as UserRole, is_active: true,
+    name: '', email: '', phone: '', password: '', role: 'staff' as UserRole, is_active: true,
   });
   const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (user) {
-      setForm({ name: user.name, email: user.email, password: '', role: user.role, is_active: user.is_active });
+      setForm({ name: user.name, email: user.email, phone: user.phone ?? '', password: '', role: user.role, is_active: user.is_active });
     } else {
-      setForm({ name: '', email: '', password: '', role: 'staff', is_active: true });
+      setForm({ name: '', email: '', phone: '', password: '', role: 'staff', is_active: true });
     }
     setShowPassword(false);
   }, [user, open]);
@@ -41,6 +41,8 @@ const UserFormDialog: React.FC<UserFormDialogProps> = ({ open, onOpenChange, use
     onSave({
       name: form.name.trim(),
       email: form.email.trim(),
+      // Optional: a blank field is sent as null so clearing a number on edit sticks.
+      phone: form.phone.trim() || null,
       role: form.role,
       is_active: form.is_active,
       ...(form.password ? { password: form.password } : {}),
@@ -62,6 +64,19 @@ const UserFormDialog: React.FC<UserFormDialogProps> = ({ open, onOpenChange, use
           <div>
             <Label>البريد الإلكتروني *</Label>
             <Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} dir="ltr" className="text-left" />
+          </div>
+          <div>
+            <Label>رقم الهاتف</Label>
+            <Input
+              type="tel"
+              value={form.phone}
+              onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+              dir="ltr"
+              className="text-left"
+              placeholder="اختياري"
+              autoComplete="tel"
+              maxLength={30}
+            />
           </div>
           <div>
             <Label>{isEdit ? 'كلمة المرور (اتركها فارغة للإبقاء عليها)' : 'كلمة المرور *'}</Label>

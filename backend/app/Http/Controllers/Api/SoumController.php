@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Property;
 use App\Models\Soum;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * السوم — the bids recorded against a property.
@@ -22,10 +23,17 @@ class SoumController extends Controller
      * غير مباشر bid without its broker is the one shape the screen must not
      * be able to save.
      */
-    private function rules(): array
+    private function rules(?Soum $soum = null): array
     {
+        // Only active clients can be picked. On edit, the bid's current client
+        // is still accepted so a since-deactivated bidder doesn't block saving.
+        $activeClient = Rule::exists('clients', 'id')->where(function ($q) use ($soum) {
+            $q->where('status', 1);
+            if ($soum?->client_id) $q->orWhere('id', $soum->client_id);
+        });
+
         return [
-            'bidder_name'  => 'required|string|max:255',
+            'client_id'    => ['required', 'integer', $activeClient],
             'soum_date'    => 'required|date',
             'amount'       => 'required|numeric|min:0',
             'soum_type'    => 'required|in:مباشر,غير مباشر',
@@ -37,7 +45,8 @@ class SoumController extends Controller
     private function messages(): array
     {
         return [
-            'bidder_name.required'  => 'اسم السوام مطلوب.',
+            'client_id.required'    => 'اسم السوام مطلوب.',
+            'client_id.exists'      => 'العميل المختار غير موجود أو غير نشط.',
             'soum_date.required'    => 'التاريخ مطلوب.',
             'amount.required'       => 'مبلغ السوم مطلوب.',
             'soum_type.required'    => 'نوع السوم مطلوب.',
@@ -61,7 +70,7 @@ class SoumController extends Controller
     public function index(Property $property)
     {
         return response()->json(
-            $property->soums()->with('creator:id,name')->orderByDesc('soum_date')->orderByDesc('id')->get()
+            $property->soums()->with(['creator:id,name', 'client:id,full_name'])->orderByDesc('soum_date')->orderByDesc('id')->get()
         );
     }
 
@@ -82,7 +91,7 @@ class SoumController extends Controller
     public function update(Request $request, Soum $soum)
     {
         $data = $this->clearBrokerForDirect(
-            $request->validate($this->rules(), $this->messages())
+            $request->validate($this->rules($soum), $this->messages())
         );
 
         $soum->update($data);

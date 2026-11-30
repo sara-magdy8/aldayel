@@ -171,12 +171,13 @@ const UsersPage = () => {
 
       {/* Table */}
       <div className="bg-card rounded-lg border overflow-x-auto">
-        <Table className="min-w-[700px]">
+        <Table className="min-w-[820px]">
           <TableHeader>
             <TableRow>
               <TableHead className="w-12">#</TableHead>
               <TableHead>الاسم</TableHead>
               <TableHead>البريد الإلكتروني</TableHead>
+              <TableHead>رقم الهاتف</TableHead>
               <TableHead>الصلاحية</TableHead>
               <TableHead>الحالة</TableHead>
               <TableHead>الإجراءات</TableHead>
@@ -185,13 +186,13 @@ const UsersPage = () => {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8">
+                <TableCell colSpan={7} className="text-center py-8">
                   <Loader2 className="inline animate-spin text-muted-foreground" size={24} />
                 </TableCell>
               </TableRow>
             ) : users.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">لا يوجد مستخدمون</TableCell>
+                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">لا يوجد مستخدمون</TableCell>
               </TableRow>
             ) : (
               users.map((u, i) => (
@@ -202,6 +203,11 @@ const UsersPage = () => {
                     {u.id === currentUserId && <span className="text-xs text-muted-foreground"> (أنت)</span>}
                   </TableCell>
                   <TableCell>{u.email}</TableCell>
+                  <TableCell>
+                    {u.phone
+                      ? <span dir="ltr" className="inline-block">{u.phone}</span>
+                      : <span className="text-muted-foreground">—</span>}
+                  </TableCell>
                   <TableCell>
                     <Badge variant="secondary" className={roleColors[u.role]}>{u.role_name ?? u.role}</Badge>
                   </TableCell>

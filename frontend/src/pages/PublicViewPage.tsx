@@ -216,7 +216,10 @@ const PublicViewPage = () => {
   const isRental = data.listing_type === 'إيجار';
   const displayName = isUnit ? data.unit_number : data.name;
   const displayType = isUnit ? data.unit_type : data.category;
-  const displayPriceLabel = 'السعر';
+  const displayPriceLabel = isRental ? 'مبلغ الايجار' : 'السعر';
+  // No price (unset, hidden, or zero) means "open to bids": the soum stands in for it.
+  const showPrice = data.price != null && Number(data.price) !== 0;
+  const soumLabel = showPrice ? 'السوم' : 'السعر على السوم';
 
   // Public-facing status normalised by the backend to متاح / محجوز.
   const publicStatus = data.status === 'متاح' ? 'متاح' : data.status === 'محجوز' ? 'محجوز' : null;
@@ -328,10 +331,17 @@ const PublicViewPage = () => {
                 </div>
               )}
 
-              {data.price != null && (
+              {showPrice && (
                 <div className="flex justify-between py-2 border-b">
                   <span className="text-muted-foreground">{displayPriceLabel}</span>
-                  <span className="font-bold text-primary text-lg">{data.price.toLocaleString()} د.ك</span>
+                  <span className="font-bold text-primary text-lg">{data.price!.toLocaleString()} د.ك</span>
+                </div>
+              )}
+
+              {data.soum != null && (
+                <div className="flex justify-between py-2 border-b">
+                  <span className="text-muted-foreground">{soumLabel}</span>
+                  <span className="font-bold text-primary text-lg">{data.soum.toLocaleString()} د.ك</span>
                 </div>
               )}
 
@@ -351,13 +361,18 @@ const PublicViewPage = () => {
                 </div>
               )}
 
-              {data.contact && (
-                <div className="flex justify-between items-center py-2 border-b">
-                  <span className="text-muted-foreground">رقم التواصل</span>
-                  <div className="flex items-center gap-2">
-                    <Phone size={14} className="text-muted-foreground" />
-                    <span className="font-medium" dir="ltr">{data.contact}</span>
-                  </div>
+              {data.contacts?.length > 0 && (
+                <div className="flex justify-between items-start py-2 border-b">
+                  <span className="text-muted-foreground">{data.contacts.length > 1 ? 'أرقام التواصل' : 'رقم التواصل'}</span>
+                  {/* One number per line: the category may have several responsible users. */}
+                  <ul className="flex flex-col items-end gap-1">
+                    {data.contacts.map(phone => (
+                      <li key={phone} className="flex items-center gap-2">
+                        <Phone size={14} className="text-muted-foreground" />
+                        <a href={`tel:${phone}`} className="font-medium hover:underline" dir="ltr">{phone}</a>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
               {/* مسؤول العقار and الوسيط (names + phones) are intentionally

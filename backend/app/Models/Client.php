@@ -90,4 +90,9 @@ class Client extends Model
     {
         return $this->hasMany(Collection::class);
     }
+
+    public function soums()
+    {
+        return $this->hasMany(Soum::class);
+    }
 }

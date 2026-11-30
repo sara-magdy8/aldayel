@@ -7,9 +7,11 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Settings, Building2, Tags, LayoutGrid, CreditCard, CalendarClock, Activity, Camera, Building, X, Plus, Save, Upload, Loader2, Wallet, Copy, Trash2, Eye, EyeOff } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Settings, Building2, Tags, LayoutGrid, CreditCard, CalendarClock, Activity, Camera, Building, X, Plus, Save, Upload, Loader2, Wallet, Copy, Trash2, Eye, EyeOff, PhoneOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { settingsService, type PropertyCat, type PaymentType, type PaymentTerm, type Activity as ActivityType, type FilmedBy, type BuildingStatus, type PaymentProvider, type PaymentGateway, type LookupScope } from '@/services/settings';
+import { UserMultiSelect } from '@/components/UserMultiSelect';
+import { settingsService, type PropertyCat, type CategoryUser, type AssignableUser, type PaymentType, type PaymentTerm, type Activity as ActivityType, type FilmedBy, type BuildingStatus, type PaymentProvider, type PaymentGateway, type LookupScope } from '@/services/settings';
 import { storageUrl } from '@/services/api';
 import { setFavicon } from '@/hooks/useDocumentBranding';
 import type { ApiError } from '@/services/api';
@@ -58,11 +60,41 @@ const withoutScope = <T extends { for_rental: boolean; for_sale: boolean }>(row:
   scope === 'إيجار' ? { ...row, for_rental: false } : { ...row, for_sale: false };
 
 /**
+ * The user-assignment half of a LookupListCard. Only التصنيفات carry users, so
+ * this is optional and النشاط cards leave it out.
+ */
+interface LookupUsersProps {
+  /** Every system user, the picker's options. */
+  assignableUsers: AssignableUser[];
+  /** Users picked for the row being added or edited. */
+  draftUserIds: number[];
+  onDraftUserIdsChange: (ids: number[]) => void;
+  /** A user without a phone was picked; the page shows the popup, then `select` completes the pick. */
+  onUserWithoutPhone: (user: AssignableUser, select: () => void) => void;
+}
+
+/**
+ * Click-to-edit for a LookupListCard. Clicking a chip loads it into the input
+ * (and the users picker), the add button becomes a save button, and a cancel
+ * button returns to adding. Cards without it are add/remove only.
+ */
+interface LookupEditProps {
+  /** The row currently loaded into the input, or null when adding. */
+  editingId: number | null;
+  onEdit: (row: { id: number }) => void;
+  onCancel: () => void;
+  saveLabel: string;
+}
+
+/**
  * One editable chip list. Rendered once per side for each of التصنيفات and
  * النشاط, so the two sides stay visually identical and only their contents differ.
+ * With `users` set, every chip also shows the users responsible for the row and
+ * adding a row requires picking at least one. With `edit` set, chips are
+ * clickable and the input doubles as the editor for the clicked row.
  */
-const LookupListCard = <T extends { id: number; name: string; for_rental: boolean; for_sale: boolean }>({
-  title, icon, rows, scope, draft, onDraftChange, onAdd, onRemove, saving, placeholder, addLabel,
+const LookupListCard = <T extends { id: number; name: string; for_rental: boolean; for_sale: boolean; users?: CategoryUser[] }>({
+  title, icon, rows, scope, draft, onDraftChange, onAdd, onRemove, saving, placeholder, addLabel, users, edit,
 }: {
   title: string;
   icon: React.ReactNode;
@@ -70,45 +102,97 @@ const LookupListCard = <T extends { id: number; name: string; for_rental: boolea
   scope: LookupScope;
   draft: string;
   onDraftChange: (value: string) => void;
+  /** Add, or save the edited row when `edit.editingId` is set. */
   onAdd: () => void;
   onRemove: (row: T) => void;
   saving: boolean;
   placeholder: string;
   addLabel: string;
-}) => (
-  <Card>
-    <CardHeader>
-      <CardTitle className="flex items-center gap-2">
-        {icon}
-        {title}
-      </CardTitle>
-    </CardHeader>
-    <CardContent className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {rows.filter(row => inScope(row, scope)).map(row => (
-          <Badge key={row.id} variant="secondary" className="text-sm px-3 py-1.5 flex items-center gap-2">
-            {row.name}
-            <button onClick={() => onRemove(row)} className="hover:text-destructive transition-colors">
-              <X className="h-3 w-3" />
-            </button>
-          </Badge>
-        ))}
-      </div>
-      <div className="flex gap-2">
-        <Input
-          value={draft}
-          onChange={e => onDraftChange(e.target.value)}
-          placeholder={placeholder}
-          onKeyDown={e => e.key === 'Enter' && onAdd()}
-        />
-        <Button onClick={onAdd} disabled={saving} variant="outline" className="shrink-0">
-          <Plus className="h-4 w-4 ml-1" />
-          {addLabel}
-        </Button>
-      </div>
-    </CardContent>
-  </Card>
-);
+  users?: LookupUsersProps;
+  edit?: LookupEditProps;
+}) => {
+  const isEditing = !!edit && edit.editingId !== null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          {icon}
+          {title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap gap-2">
+          {rows.filter(row => inScope(row, scope)).map(row => {
+            const active = !!edit && edit.editingId === row.id;
+            return (
+              <Badge
+                key={row.id}
+                variant={active ? 'default' : 'secondary'}
+                className="text-sm px-3 py-1.5 flex items-center gap-2"
+              >
+                {edit ? (
+                  <button
+                    type="button"
+                    onClick={() => edit.onEdit(row)}
+                    title="تعديل"
+                    className="flex flex-col items-start leading-tight text-start hover:underline"
+                  >
+                    <span>{row.name}</span>
+                    {users && (
+                      <span className={`text-xs font-normal ${active ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>
+                        {row.users?.length ? row.users.map(u => u.name).join('، ') : 'بدون مستخدمين'}
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <span>{row.name}</span>
+                )}
+                <button onClick={() => onRemove(row)} className="hover:text-destructive transition-colors" title="حذف">
+                  <X className="h-3 w-3" />
+                </button>
+              </Badge>
+            );
+          })}
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Input
+            value={draft}
+            onChange={e => onDraftChange(e.target.value)}
+            placeholder={isEditing ? 'اسم التصنيف' : placeholder}
+            onKeyDown={e => {
+              if (e.key === 'Enter') onAdd();
+              if (e.key === 'Escape' && isEditing) edit?.onCancel();
+            }}
+          />
+          {users && (
+            <UserMultiSelect
+              users={users.assignableUsers}
+              value={users.draftUserIds}
+              onValueChange={users.onDraftUserIdsChange}
+              onUserWithoutPhone={users.onUserWithoutPhone}
+              placeholder="المستخدمون المسؤولون *"
+              className="sm:w-64"
+            />
+          )}
+          <Button
+            onClick={onAdd}
+            disabled={saving || (!!users && users.draftUserIds.length === 0)}
+            variant={isEditing ? 'default' : 'outline'}
+            className="shrink-0"
+          >
+            {isEditing ? <Save className="h-4 w-4 ml-1" /> : <Plus className="h-4 w-4 ml-1" />}
+            {isEditing ? edit!.saveLabel : addLabel}
+          </Button>
+          {isEditing && (
+            <Button onClick={edit!.onCancel} disabled={saving} variant="ghost" className="shrink-0">
+              إلغاء
+            </Button>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
 
 /**
  * One editable account row. `id` is null until the account is saved; `uid` is a
@@ -154,6 +238,42 @@ const SettingsPage = () => {
   const [categories, setCategories] = useState<PropertyCat[]>([]);
   const [newCategory, setNewCategory] = useState(emptyDrafts);
   const [savingCategory, setSavingCategory] = useState<LookupScope | null>(null);
+  // Every system user is an option when assigning a category; the picked ids for
+  // the row being added are kept per side like the name draft above.
+  const [assignableUsers, setAssignableUsers] = useState<AssignableUser[]>([]);
+  const [newCategoryUsers, setNewCategoryUsers] = useState<Record<LookupScope, number[]>>({ 'إيجار': [], 'بيع': [] });
+  // The category loaded into a side's input for editing (clicked chip), or null when adding.
+  const [editingCategory, setEditingCategory] = useState<Record<LookupScope, number | null>>({ 'إيجار': null, 'بيع': null });
+  // The user whose pick was refused for lacking a phone — drives the popup, which
+  // lets the phone be entered on the spot; `select` then completes the pick.
+  const [phonePrompt, setPhonePrompt] = useState<{ user: AssignableUser; select: () => void } | null>(null);
+  const [phoneDraft, setPhoneDraft] = useState('');
+  const [savingPhone, setSavingPhone] = useState(false);
+
+  const openPhonePrompt = (user: AssignableUser, select: () => void) => {
+    setPhoneDraft('');
+    setPhonePrompt({ user, select });
+  };
+
+  /** Save the entered phone to the user, then finish the pick that was refused. */
+  const savePhoneAndSelect = async () => {
+    const phone = phoneDraft.trim();
+    if (!phonePrompt || !phone || savingPhone) return;
+    setSavingPhone(true);
+    try {
+      const saved = await settingsService.setUserPhone(phonePrompt.user.id, phone);
+      setAssignableUsers((prev) => prev.map((u) => (u.id === saved.id ? { ...u, phone: saved.phone } : u)));
+      phonePrompt.select();
+      setPhonePrompt(null);
+      toast({ title: 'تم الحفظ', description: `تم حفظ رقم هاتف "${saved.name}" وتعيينه` });
+    } catch (err) {
+      const apiErr = err as ApiError;
+      const msg = apiErr.errors?.phone?.[0] ?? apiErr.message ?? 'تعذّر حفظ رقم الهاتف';
+      toast({ title: 'خطأ', description: msg, variant: 'destructive' });
+    } finally {
+      setSavingPhone(false);
+    }
+  };
 
   // ── Lookup: payment types (CRUD against /api/lookups/payment-types) ───────
   const [paymentTypes, setPaymentTypes] = useState<PaymentType[]>([]);
@@ -196,7 +316,7 @@ const SettingsPage = () => {
   useEffect(() => {
     async function loadData() {
       try {
-        const [settings, propCats, payTypes, payTerms, acts, filmed, buildings, gateway] = await Promise.all([
+        const [settings, propCats, payTypes, payTerms, acts, filmed, buildings, gateway, users] = await Promise.all([
           settingsService.load(),
           settingsService.listPropertyCats(),
           settingsService.listPaymentTypes(),
@@ -209,6 +329,9 @@ const SettingsPage = () => {
           // Tolerated separately: the rest of the page still loads if the
           // gateways migration hasn't been run on this environment yet.
           settingsService.listPaymentGateways().catch((): PaymentGateway[] => []),
+          // Tolerated too: without it the category cards still list, only the
+          // picker is empty.
+          settingsService.listAssignableUsers().catch((): AssignableUser[] => []),
         ]);
 
         setOfficeName(settings.office_name ?? '');
@@ -220,6 +343,7 @@ const SettingsPage = () => {
         if (settings.office_favicon) setFaviconPreview(storageUrl(settings.office_favicon));
 
         setCategories(propCats);
+        setAssignableUsers(users);
         setPaymentTypes(payTypes);
         setPaymentTerms(payTerms);
         setActivities(acts);
@@ -300,23 +424,62 @@ const SettingsPage = () => {
   // Every one of these works on a single side's list; the row underneath may be
   // shared with the other side, which is why adding merges by id rather than
   // appending, and removing keeps the row while the other side still shows it.
+  /** Clear a side's input, picker and edit state. */
+  const resetCategoryDraft = (scope: LookupScope) => {
+    setNewCategory((prev) => ({ ...prev, [scope]: '' }));
+    setNewCategoryUsers((prev) => ({ ...prev, [scope]: [] }));
+    setEditingCategory((prev) => ({ ...prev, [scope]: null }));
+  };
+
+  /** Load a clicked chip into the side's input and picker so it can be edited. */
+  const startEditCategory = (scope: LookupScope, cat: { id: number }) => {
+    const row = categories.find((c) => c.id === cat.id);
+    if (!row) return;
+    setNewCategory((prev) => ({ ...prev, [scope]: row.name }));
+    setNewCategoryUsers((prev) => ({ ...prev, [scope]: row.users.map((u) => u.id) }));
+    setEditingCategory((prev) => ({ ...prev, [scope]: row.id }));
+  };
+
+  /**
+   * Add a category, or save the one being edited. Both take the input's name
+   * and the picker's users; which one depends on whether a chip was clicked.
+   */
   const addCategory = async (scope: LookupScope) => {
     const trimmed = newCategory[scope].trim();
+    const userIds = newCategoryUsers[scope];
+    const editingId = editingCategory[scope];
     if (!trimmed || savingCategory) return;
-    if (categories.some((c) => c.name === trimmed && inScope(c, scope))) {
+    if (userIds.length === 0) {
+      toast({ title: 'المستخدمون مطلوبون', description: 'اختر مستخدماً واحداً على الأقل للتصنيف', variant: 'destructive' });
+      return;
+    }
+    // Names are unique per side, not globally: "شقة" may be one row for الإيجار and
+    // another for البيع. Adding checks this side; editing checks every side the
+    // edited row is on, since a rename shows wherever the row appears.
+    const editingRow = editingId !== null ? categories.find((c) => c.id === editingId) : undefined;
+    const clashes = (c: PropertyCat) => editingRow
+      ? (editingRow.for_rental && c.for_rental) || (editingRow.for_sale && c.for_sale)
+      : inScope(c, scope);
+    if (categories.some((c) => c.name === trimmed && c.id !== editingId && clashes(c))) {
       toast({ title: 'موجود مسبقاً', description: `التصنيف "${trimmed}" مضاف بالفعل`, variant: 'destructive' });
       return;
     }
     setSavingCategory(scope);
     try {
-      const saved = await settingsService.createPropertyCat(trimmed, scope);
+      const saved = editingId !== null
+        ? await settingsService.updatePropertyCat(editingId, trimmed, userIds)
+        : await settingsService.createPropertyCat(trimmed, scope, userIds);
       setCategories((prev) => prev.some((c) => c.id === saved.id)
         ? prev.map((c) => (c.id === saved.id ? saved : c))
         : [...prev, saved]);
-      setNewCategory((prev) => ({ ...prev, [scope]: '' }));
-      toast({ title: 'تمت الإضافة', description: `تم إضافة التصنيف "${saved.name}"` });
+      resetCategoryDraft(scope);
+      toast(editingId !== null
+        ? { title: 'تم التعديل', description: `تم تعديل التصنيف "${saved.name}"` }
+        : { title: 'تمت الإضافة', description: `تم إضافة التصنيف "${saved.name}"` });
     } catch (err) {
-      const msg = (err as ApiError).errors?.name?.[0] ?? (err as ApiError).message ?? 'تعذّر إضافة التصنيف';
+      const apiErr = err as ApiError;
+      const msg = apiErr.errors?.name?.[0] ?? apiErr.errors?.user_ids?.[0] ?? apiErr.message
+        ?? (editingId !== null ? 'تعذّر تعديل التصنيف' : 'تعذّر إضافة التصنيف');
       toast({ title: 'خطأ', description: msg, variant: 'destructive' });
     } finally {
       setSavingCategory(null);
@@ -330,6 +493,8 @@ const SettingsPage = () => {
       setCategories((prev) => (remaining.for_rental || remaining.for_sale)
         ? prev.map((c) => (c.id === cat.id ? remaining : c))
         : prev.filter((c) => c.id !== cat.id));
+      // The removed chip may be the one loaded for editing; don't leave it in the input.
+      if (editingCategory[scope] === cat.id) resetCategoryDraft(scope);
       toast({ title: 'تم الحذف', description: `تم حذف التصنيف "${cat.name}"` });
     } catch (err) {
       const msg = (err as ApiError).message ?? 'تعذّر حذف التصنيف';
@@ -706,8 +871,59 @@ const SettingsPage = () => {
           saving={savingCategory === scope}
           placeholder="تصنيف جديد..."
           addLabel="إضافة تصنيف"
+          users={{
+            assignableUsers,
+            draftUserIds: newCategoryUsers[scope],
+            onDraftUserIdsChange: ids => setNewCategoryUsers(prev => ({ ...prev, [scope]: ids })),
+            onUserWithoutPhone: openPhonePrompt,
+          }}
+          edit={{
+            editingId: editingCategory[scope],
+            onEdit: cat => startEditCategory(scope, cat),
+            onCancel: () => resetCategoryDraft(scope),
+            saveLabel: 'حفظ التعديل',
+          }}
         />
       ))}
+
+      {/* A picked user has no phone on file: ask for it here, save it, then complete the pick. */}
+      <AlertDialog open={!!phonePrompt} onOpenChange={open => { if (!open && !savingPhone) setPhonePrompt(null); }}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <PhoneOff className="h-5 w-5 text-destructive" />
+              لا يوجد رقم هاتف
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-right">
+              المستخدم "{phonePrompt?.user.name}" لا يملك رقم هاتف. يجب إدخال رقم الهاتف أولاً قبل تعيينه لتصنيف.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="prompt-phone">رقم الهاتف</Label>
+            <Input
+              id="prompt-phone"
+              type="tel"
+              dir="ltr"
+              className="text-left"
+              value={phoneDraft}
+              onChange={e => setPhoneDraft(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && savePhoneAndSelect()}
+              maxLength={30}
+              autoFocus
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={savingPhone}>إلغاء</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={e => { e.preventDefault(); savePhoneAndSelect(); }}
+              disabled={savingPhone || !phoneDraft.trim()}
+            >
+              {savingPhone && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+              حفظ وتعيين
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Section 3: Payment Types */}
       <Card>

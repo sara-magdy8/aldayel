@@ -12,6 +12,7 @@ use App\Models\PaymentTerm;
 use App\Models\PaymentType;
 use App\Models\PropertyCat;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -433,13 +434,159 @@ class SettingController extends Controller
      */
     public function propertyCats(Request $request)
     {
-        return $this->scopedLookup(PropertyCat::query(), $request);
+        $request->validate(['listing_type' => 'sometimes|in:إيجار,بيع,شراء']);
+
+        // Each row carries its responsible users so the settings cards can show
+        // and edit them without a request per category.
+        return response()->json(
+            PropertyCat::query()
+                ->with('users:id,name,phone')
+                ->when($request->listing_type, fn ($q) => $q->forListing($request->listing_type))
+                ->orderBy('id')
+                ->get(['id', 'name', 'for_rental', 'for_sale'])
+                ->map(fn ($cat) => $this->presentPropertyCat($cat))
+        );
     }
 
-    /** Add a category to one side's list (تصنيفات الإيجار / البيع). */
+    /**
+     * Add a category to one side's list (تصنيفات الإيجار / البيع) and assign the
+     * users responsible for it. Every assigned user must have a phone on file.
+     */
     public function storePropertyCat(Request $request)
     {
-        return $this->storeScopedLookup(PropertyCat::class, $request);
+        $request->validate([
+            'user_ids'   => 'required|array|min:1',
+            'user_ids.*' => 'integer|distinct|exists:users,id',
+        ]);
+
+        if ($missing = $this->usersWithoutPhone($request->user_ids)) {
+            return $missing;
+        }
+
+        $row = $this->upsertScopedLookup(PropertyCat::class, $request);
+        if (! $row) {
+            return response()->json(['message' => 'هذا الاسم موجود بالفعل في القائمة.'], 422);
+        }
+
+        // A name already on the other side keeps its row, so the users merge
+        // into whoever was already assigned rather than replacing them.
+        $row->users()->syncWithoutDetaching($request->user_ids);
+
+        return response()->json($this->presentPropertyCat($row->load('users:id,name,phone')), 201);
+    }
+
+    /**
+     * Rename a category and replace its users. PUT property-cats/{id}
+     *
+     * The row is shared by both sides, so a rename shows on both the الإيجار and
+     * البيع cards at once — as does the user list.
+     */
+    public function updatePropertyCat(Request $request, PropertyCat $propertyCat)
+    {
+        $data = $request->validate([
+            'name'       => 'required|string|max:255',
+            'user_ids'   => 'required|array|min:1',
+            'user_ids.*' => 'integer|distinct|exists:users,id',
+        ]);
+
+        // Names are unique per side, not globally — the table holds e.g. "شقة"
+        // once for الإيجار and once for البيع. A rename clashes only with another
+        // row on a side this row is also on.
+        $clash = PropertyCat::where('name', $data['name'])
+            ->whereKeyNot($propertyCat->id)
+            ->where(function ($q) use ($propertyCat) {
+                $q->whereRaw('1 = 0');
+                if ($propertyCat->for_rental) $q->orWhere('for_rental', true);
+                if ($propertyCat->for_sale)   $q->orWhere('for_sale', true);
+            })
+            ->exists();
+
+        if ($clash) {
+            return response()->json(['message' => 'هذا الاسم موجود بالفعل في القائمة.'], 422);
+        }
+
+        if ($missing = $this->usersWithoutPhone($data['user_ids'])) {
+            return $missing;
+        }
+
+        $propertyCat->update(['name' => $data['name']]);
+        $propertyCat->users()->sync($data['user_ids']);
+
+        return response()->json($this->presentPropertyCat($propertyCat->load('users:id,name,phone')));
+    }
+
+    /** Replace the users responsible for a category. PUT property-cats/{id}/users */
+    public function updatePropertyCatUsers(Request $request, PropertyCat $propertyCat)
+    {
+        $request->validate([
+            'user_ids'   => 'present|array',
+            'user_ids.*' => 'integer|distinct|exists:users,id',
+        ]);
+
+        if ($missing = $this->usersWithoutPhone($request->user_ids)) {
+            return $missing;
+        }
+
+        $propertyCat->users()->sync($request->user_ids);
+
+        return response()->json($this->presentPropertyCat($propertyCat->load('users:id,name,phone')));
+    }
+
+    /**
+     * Every system user as [{ id, name, phone, is_active }, ...] — the options of
+     * the category-assignment picker. Open to any signed-in user, unlike the
+     * admin-only users resource, because assigning a category is a settings
+     * action and not user management.
+     */
+    public function users()
+    {
+        return response()->json(
+            User::query()->orderBy('name')->get(['id', 'name', 'phone', 'is_active'])
+        );
+    }
+
+    /**
+     * Record a phone number for a user who has none, so they can be assigned to
+     * a category from the settings page. PUT lookups/users/{user}/phone
+     *
+     * Deliberately only the phone: the rest of a user's record stays with the
+     * admin-only users resource.
+     */
+    public function updateUserPhone(Request $request, User $user)
+    {
+        $data = $request->validate(['phone' => 'required|string|max:30']);
+
+        $user->update(['phone' => trim($data['phone'])]);
+
+        return response()->json($user->only(['id', 'name', 'phone', 'is_active']));
+    }
+
+    /** The category row plus its users, as the frontend's PropertyCat type expects. */
+    private function presentPropertyCat(PropertyCat $cat): array
+    {
+        return $cat->only(['id', 'name', 'for_rental', 'for_sale']) + [
+            'users' => $cat->users->map->only(['id', 'name', 'phone'])->values(),
+        ];
+    }
+
+    /**
+     * A 422 naming the users among `$ids` that have no phone number, or null
+     * when every one of them has one. A category's users are contacted by
+     * phone, so the server refuses the assignment the same way the UI does.
+     */
+    private function usersWithoutPhone(array $ids)
+    {
+        $names = User::whereIn('id', $ids)
+            ->where(fn ($q) => $q->whereNull('phone')->orWhere('phone', ''))
+            ->pluck('name');
+
+        if ($names->isEmpty()) {
+            return null;
+        }
+
+        return response()->json([
+            'message' => 'لا يوجد رقم هاتف للمستخدم: ' . $names->join('، ') . '. يجب إدخال رقم الهاتف أولاً.',
+        ], 422);
     }
 
     /**
@@ -486,6 +633,22 @@ class SettingController extends Controller
      */
     private function storeScopedLookup(string $model, Request $request)
     {
+        $row = $this->upsertScopedLookup($model, $request);
+
+        if (! $row) {
+            return response()->json(['message' => 'هذا الاسم موجود بالفعل في القائمة.'], 422);
+        }
+
+        return response()->json($row->only(['id', 'name', 'for_rental', 'for_sale']), 201);
+    }
+
+    /**
+     * The row behind storeScopedLookup: flag an existing name for the side, or
+     * create it. Null when the name is already on that side, which the caller
+     * reports as a 422.
+     */
+    private function upsertScopedLookup(string $model, Request $request)
+    {
         $data = $request->validate([
             'name'         => 'required|string|max:255',
             'listing_type' => 'required|in:إيجار,بيع,شراء',
@@ -495,14 +658,14 @@ class SettingController extends Controller
         $row    = $model::where('name', $data['name'])->first();
 
         if ($row?->$column) {
-            return response()->json(['message' => 'هذا الاسم موجود بالفعل في القائمة.'], 422);
+            return null;
         }
 
         $row
             ? $row->update([$column => true])
             : $row = $model::create(['name' => $data['name'], 'for_rental' => false, 'for_sale' => false, $column => true]);
 
-        return response()->json($row->only(['id', 'name', 'for_rental', 'for_sale']), 201);
+        return $row;
     }
 
     /**

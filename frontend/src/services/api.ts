@@ -22,12 +22,17 @@ function getToken(): string | null {
   return localStorage.getItem('auth_token');
 }
 
+const SERVER_ERROR_MESSAGE =
+  'حدث خطأ بالخادم، من فضلك حاول مرة أخرى أو تواصل مع الدعم إذا استمرت المشكلة';
+
 async function handleResponse<T>(res: Response, path: string): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({ message: 'خطأ في الخادم' }));
     const err: ApiError = {
       status: res.status,
-      message: body.message ?? 'خطأ في الخادم',
+      // Laravel's generic 500 body is { message: "Server Error" } — show Arabic instead.
+      message:
+        body.message === 'Server Error' ? SERVER_ERROR_MESSAGE : body.message ?? 'خطأ في الخادم',
       errors: body.errors,
     };
     // Session expired / invalid token → clear and bounce to login.

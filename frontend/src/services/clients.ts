@@ -39,6 +39,8 @@ export interface ClientOption {
 export interface ClientOptionFilters {
   search?: string;
   type?: string[];
+  /** e.g. ['نشط'] to offer active clients only. */
+  status?: string[];
   /** Force this client into the result even when it falls outside the cap. */
   include?: string;
   /** Max search results (default 50, capped at 100). 0 returns only `include`. */
@@ -101,6 +103,7 @@ export const clientsService = {
     const params = new URLSearchParams();
     if (filters.search)  params.set('search', filters.search);
     appendArrayParam(params, 'type', filters.type);
+    appendArrayParam(params, 'status', filters.status);
     if (filters.include) params.set('include', filters.include);
     if (filters.limit != null) params.set('limit', String(filters.limit));
     const qs = params.toString();

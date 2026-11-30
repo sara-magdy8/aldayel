@@ -20,11 +20,11 @@ return new class extends Migration {
             $table->string('location_link')->nullable();
             $table->text('description')->nullable();
             $table->string('guard_phone')->nullable();
-            $table->decimal('commission', 10, 3)->nullable();
+            $table->decimal('commission', 15, 3)->nullable();
             $table->text('notes')->nullable();
             $table->foreignId('property_status_id')->constrained('property_statuses')->restrictOnDelete();
-            $table->decimal('rent_amount', 10, 3)->nullable();
-            $table->decimal('price', 10, 3)->nullable();
+            $table->decimal('rent_amount', 15, 3)->nullable();
+            $table->decimal('price', 15, 3)->nullable();
             $table->text('conditions')->nullable();
             $table->string('grace_period')->nullable();
             $table->string('tenant_name')->nullable();

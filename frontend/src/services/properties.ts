@@ -159,7 +159,8 @@ export interface PropertyViewData {
   price?: number | null;
   address?: string | null;
   location_link?: string | null;
-  contact?: string | null;
+  /** رقم التواصل — phones of the category's assigned users, one per entry (see PublicView.contacts). */
+  contacts: string[];
   listing_type?: ListingType;
   conditions?: string | null;
   grace_period?: string | null;
@@ -228,6 +229,9 @@ export type PropertySort = 'newest' | 'oldest' | 'code_asc' | 'code_desc';
  */
 export type SoumFilter = 'all' | 'with' | 'without';
 
+/** حالة التسويق filter — 'all' is the unset state and is never sent. */
+export type MarketingFilter = 'all' | 'done' | 'pending';
+
 export interface PropertyFilters {
   listing_type?: string;
   status?: string[];
@@ -242,6 +246,8 @@ export interface PropertyFilters {
   owner_id?: string[];
   /** السوم — true keeps only listings with a bid, false only those without. */
   has_soums?: boolean;
+  /** التسويق — true keeps only marketed listings (تم), false only unmarketed (لم يتم). */
+  marketed?: boolean;
   min_area?: number;
   max_area?: number;
   search?: string;
@@ -377,6 +383,7 @@ function buildQuery(filters: PropertyFilters): string {
   appendArrayParam(params, 'owner_id',        filters.owner_id);
   // Sent whenever defined — `false` is the meaningful "بدون سوم" value, not a no-op.
   if (filters.has_soums != null)        params.set('has_soums', filters.has_soums ? '1' : '0');
+  if (filters.marketed != null)         params.set('marketed', filters.marketed ? '1' : '0');
   if (filters.sort && filters.sort !== 'newest') params.set('sort', filters.sort);
   if (filters.min_area != null)         params.set('min_area', String(filters.min_area));
   if (filters.max_area != null)         params.set('max_area', String(filters.max_area));

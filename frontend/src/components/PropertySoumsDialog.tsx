@@ -13,6 +13,9 @@ import { formatDate, formatDateTime } from '@/lib/utils';
 import { Property } from '@/types';
 import { ApiError } from '@/services/api';
 import { Soum, SoumFormData, SoumType, SOUM_TYPES, SOUM_TYPE_INDIRECT, soumsService } from '@/services/soums';
+import { clientsService, ClientOption } from '@/services/clients';
+import { AsyncSearchableSelect } from '@/components/ui/async-searchable-select';
+import QuickAddClientDialog from './QuickAddClientDialog';
 
 interface PropertySoumsDialogProps {
   /** The listing whose bids are shown; null keeps the dialog closed. */
@@ -29,7 +32,7 @@ interface PropertySoumsDialogProps {
 
 /** A blank form — the date defaults to today, the common case when logging a bid. */
 const emptyForm = (): SoumFormData => ({
-  bidder_name: '',
+  client_id: '',
   soum_date: new Date().toISOString().slice(0, 10),
   amount: 0,
   soum_type: 'مباشر',
@@ -37,9 +40,13 @@ const emptyForm = (): SoumFormData => ({
   broker_phone: '',
 });
 
-/** Prefill the form from an existing bid for editing. */
+/**
+ * Prefill the form from an existing bid for editing. Old bids never linked to
+ * a client open with the picker empty, and one must be chosen to save.
+ */
 const formFromSoum = (soum: Soum): SoumFormData => ({
-  bidder_name: soum.bidder_name,
+  client_id: soum.client_id ?? '',
+  client_name: soum.client_name,
   soum_date: soum.soum_date,
   amount: soum.amount,
   soum_type: soum.soum_type,
@@ -59,6 +66,7 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
   // null = list view; otherwise the form is open on a new (id undefined) or an existing bid.
   const [editing, setEditing] = useState<{ id?: string; data: SoumFormData } | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
   // Whether this session changed anything, so close knows to refresh the row.
   const dirty = useRef(false);
 
@@ -94,7 +102,7 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
 
   // Every field is required; the broker pair only exists for a غير مباشر bid.
   const canSave = !!editing
-    && !!editing.data.bidder_name.trim()
+    && !!editing.data.client_id
     && !!editing.data.soum_date
     && editing.data.amount > 0
     && (!isIndirect || (!!editing.data.broker_name?.trim() && !!editing.data.broker_phone?.trim()))
@@ -111,7 +119,6 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
       // sending it would leave the two sides disagreeing on what was saved.
       const payload: SoumFormData = {
         ...editing.data,
-        bidder_name: editing.data.bidder_name.trim(),
         broker_name: isIndirect ? editing.data.broker_name?.trim() : undefined,
         broker_phone: isIndirect ? editing.data.broker_phone?.trim() : undefined,
       };
@@ -132,6 +139,18 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
       setSaving(false);
     }
   };
+
+  // السوام is picked from active clients. Not memoised: AsyncSearchableSelect
+  // holds the fetcher in a ref.
+  const fetchActiveClients = (search: string) =>
+    clientsService.options({ search: search || undefined, status: ['نشط'] });
+
+  const clientLabel = (c: ClientOption) => (c.phone ? `${c.full_name} — ${c.phone}` : c.full_name);
+
+  const pickClient = (client?: ClientOption) =>
+    setEditing(prev => (prev
+      ? { ...prev, data: { ...prev.data, client_id: client?.id ?? '', client_name: client?.full_name } }
+      : prev));
 
   const handleDelete = async () => {
     if (!deleteId) return;
@@ -171,12 +190,23 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
             <div className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="soum-bidder">اسم السوام *</Label>
-                  <Input
-                    id="soum-bidder"
-                    value={editing.data.bidder_name}
-                    onChange={e => updateField('bidder_name', e.target.value)}
+                  <Label>اسم السوام *</Label>
+                  <AsyncSearchableSelect
+                    value={editing.data.client_id}
+                    onSelect={pickClient}
+                    onClear={() => pickClient()}
+                    fetchOptions={fetchActiveClients}
+                    optionValue={c => c.id}
+                    optionLabel={clientLabel}
+                    selectedLabel={editing.data.client_name}
+                    placeholder="اختر سوام"
+                    searchPlaceholder="ابحث بالاسم أو رقم الهاتف..."
+                    emptyText="لا يوجد بيانات مطابقة"
                   />
+                  <Button variant="link" size="sm" className="p-0 h-auto text-primary" onClick={() => setQuickAddOpen(true)}>
+                    <Plus size={14} className="ml-1" />
+                    إضافة جديد
+                  </Button>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="soum-date">التاريخ *</Label>
@@ -278,7 +308,7 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
                     <TableBody>
                       {soums.map(s => (
                         <TableRow key={s.id}>
-                          <TableCell className="font-medium">{s.bidder_name}</TableCell>
+                          <TableCell className="font-medium">{s.client_name || '-'}</TableCell>
                           <TableCell>{formatDate(s.soum_date)}</TableCell>
                           <TableCell>{s.amount.toLocaleString()} د.ك</TableCell>
                           <TableCell>
@@ -337,6 +367,9 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
           )}
         </DialogContent>
       </Dialog>
+
+      {/* A new client is created active, so it can be selected straight away. */}
+      <QuickAddClientDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} onClientAdded={pickClient} />
 
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent dir="rtl">

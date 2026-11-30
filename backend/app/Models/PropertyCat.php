@@ -16,4 +16,30 @@ class PropertyCat extends Model
         'for_rental' => 'boolean',
         'for_sale'   => 'boolean',
     ];
+
+    /**
+     * The users responsible for this category. Shared by both sides of a
+     * category that is in the الإيجار and البيع lists at once (see the
+     * property_cat_user migration).
+     */
+    public function users()
+    {
+        return $this->belongsToMany(User::class, 'property_cat_user')->withTimestamps();
+    }
+
+    /**
+     * The phone numbers shown as رقم التواصل for a property in this category:
+     * one per assigned user, in assignment order, skipping users with no phone.
+     * Eager-load `users` on the query when presenting more than one row.
+     */
+    public function contactPhones(): array
+    {
+        return $this->users
+            ->pluck('phone')
+            ->filter(fn ($phone) => $phone !== null && trim((string) $phone) !== '')
+            ->map(fn ($phone) => trim((string) $phone))
+            ->unique()
+            ->values()
+            ->all();
+    }
 }

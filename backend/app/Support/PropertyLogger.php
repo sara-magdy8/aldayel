@@ -122,7 +122,7 @@ class PropertyLogger
     ];
 
     public const SOUM_FIELDS = [
-        'bidder_name'  => ['اسم السوام', null],
+        'client_id'    => ['اسم السوام', 'client'],
         'soum_date'    => ['التاريخ', 'date'],
         'amount'       => ['المبلغ', 'money'],
         'soum_type'    => ['نوع السوم', [0 => 'مباشر', 1 => 'غير مباشر']],

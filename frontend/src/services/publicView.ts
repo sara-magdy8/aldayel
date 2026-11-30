@@ -2,8 +2,8 @@ import { apiClient } from './api';
 
 /**
  * Flat, already-gated shape returned by GET /api/public/view/{token}
- * (PublicViewController). Price/address/contact are null when the owner
- * chose not to expose them, so the page just renders whatever is present.
+ * (PublicViewController). Price/address are null and contacts is empty when
+ * the owner chose not to expose them, so the page just renders whatever is present.
  */
 export interface PublicView {
   type: 'property' | 'unit';
@@ -22,9 +22,14 @@ export interface PublicView {
   rooms_count?: number | null;
   description?: string | null;
   price?: number | null;
+  soum?: number | null;   // sale property only — latest bid, when show_soum_in_pdf is on
   address?: string | null;
   location_link?: string | null;
-  contact?: string | null;
+  /**
+   * رقم التواصل — the phones of the users assigned to the category, one entry
+   * each (office phone when the category has none). Empty when hidden.
+   */
+  contacts: string[];
   // NOTE: مسؤول العقار / الوسيط (manager_*/broker_*) are internal contacts and
   // are not part of this payload — the endpoint deliberately omits them.
   instagram_link?: string | null; // property only — marketing post

@@ -39,7 +39,7 @@ Schedule::command(SendPaymentLinkReminders::class)
  * The command is idempotent — a contract it closes no longer matches — so an
  * overlapping or repeated run cannot double-apply anything.
  */
-Schedule::command(ExpireEndedRentalContracts::class, ['--reconcile' => true])
+Schedule::command(ExpireEndedRentalContracts::class, ['--reconcile'])
     ->dailyAt('00:00')
     ->timezone('Asia/Kuwait')
     ->withoutOverlapping();
