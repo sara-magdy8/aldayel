@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Plus, Eye, Pencil, Link2, Trash2, Layers, FileDown, Loader2, ClipboardList, History } from 'lucide-react';
+import { Plus, Eye, Pencil, Link2, Trash2, Layers, FileDown, Loader2, ClipboardList, History, CheckCircle2, Clock } from 'lucide-react';
 import ResetFiltersButton from '@/components/ResetFiltersButton';
 import DataTablePagination, { DEFAULT_PER_PAGE } from '@/components/DataTablePagination';
 import { PropertyListState, readPropertyListState } from '@/lib/propertyListState';
@@ -28,12 +28,30 @@ import { formatDateTime } from '@/lib/utils';
 import { downloadPropertyPdf } from '@/lib/propertyPdf';
 import { Label } from '@/components/ui/label';
 
-const statusColors: Record<string, string> = {
-  'متاح': 'bg-green-100 text-green-800',
-  'محجوز': 'bg-amber-100 text-amber-800',
-  'مؤجر': 'bg-blue-100 text-blue-800',
-  'مباع': 'bg-gray-100 text-gray-800',
+/**
+ * Colour per الحالة: the badge, its dot, and the stripe at the start of the row.
+ * Statuses are a lookup, so an unknown one falls back to neutral grey.
+ */
+type StatusStyle = { badge: string; dot: string; stripe: string };
+const STATUS_STYLES: Record<string, StatusStyle> = {
+  'متاح':  { badge: 'bg-green-100 text-green-800 border-green-300', dot: 'bg-green-500', stripe: 'border-s-green-500' },
+  'محجوز': { badge: 'bg-amber-100 text-amber-800 border-amber-300', dot: 'bg-amber-500', stripe: 'border-s-amber-500' },
+  'مؤجر':  { badge: 'bg-blue-100 text-blue-800 border-blue-300',    dot: 'bg-blue-500',  stripe: 'border-s-blue-500' },
+  'مباع':  { badge: 'bg-gray-100 text-gray-700 border-gray-300',    dot: 'bg-gray-500',  stripe: 'border-s-gray-400' },
 };
+const FALLBACK_STATUS_STYLE: StatusStyle = {
+  badge: 'bg-slate-100 text-slate-700 border-slate-300', dot: 'bg-slate-400', stripe: 'border-s-slate-300',
+};
+const statusStyle = (status: string) => STATUS_STYLES[status] ?? FALLBACK_STATUS_STYLE;
+
+/**
+ * حالة التسويق uses outlined badges with an icon, in colours الحالة does not
+ * use (teal / rose), so the two columns never read as the same thing.
+ */
+const MARKETING_STYLES = {
+  done:    { label: 'تم',     Icon: CheckCircle2, badge: 'bg-teal-50 text-teal-700 border-teal-500' },
+  pending: { label: 'لم يتم', Icon: Clock,        badge: 'bg-rose-50 text-rose-700 border-rose-400' },
+} as const;
 
 // الحالة filter default — the list opens on available rentals only.
 const DEFAULT_STATUS_FILTER = ['متاح'];
@@ -561,6 +579,28 @@ const RentalPropertiesPage = () => {
         <ResetFiltersButton show={hasActiveFilters} onReset={resetFilters} />
       </div>
 
+      {/* Colour legend */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-medium text-foreground">الحالة:</span>
+          {Object.entries(STATUS_STYLES).map(([name, st]) => (
+            <span key={name} className="inline-flex items-center gap-1.5">
+              <span className={`h-2.5 w-2.5 rounded-full ${st.dot}`} />
+              {name}
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-medium text-foreground">التسويق:</span>
+          {Object.values(MARKETING_STYLES).map(({ label, Icon, badge }) => (
+            <span key={label} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${badge}`}>
+              <Icon size={12} />
+              {label}
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* Table */}
       <div className="bg-card rounded-lg border overflow-x-auto">
         <Table className="min-w-[900px]">
@@ -598,7 +638,8 @@ const RentalPropertiesPage = () => {
               </TableRow>
             ) : properties.map((p, i) => (
               <TableRow key={p.id}>
-                <TableCell>{p.property_code}</TableCell>
+                {/* A stripe on the first cell lets the status be scanned down the list at a glance. */}
+                <TableCell className={`border-s-4 ${statusStyle(p.status).stripe}`}>{p.property_code}</TableCell>
                 <TableCell className="font-medium">{p.name}</TableCell>
                 <TableCell>{p.owner_name}</TableCell>
                 <TableCell>{p.category}</TableCell>
@@ -614,12 +655,21 @@ const RentalPropertiesPage = () => {
                 <TableCell>{p.area ? `${p.area} م²` : '-'}</TableCell>
                 <TableCell>{p.rent_amount ? `${p.rent_amount} د.ك` : '-'}</TableCell>
                 <TableCell>
-                  <Badge variant={p.marketing_status ? 'default' : 'secondary'}>
-                    {p.marketing_status ? 'تم' : 'لم يتم'}
-                  </Badge>
+                  {(() => {
+                    const { label, Icon, badge } = MARKETING_STYLES[p.marketing_status ? 'done' : 'pending'];
+                    return (
+                      <Badge variant="outline" className={`gap-1 whitespace-nowrap ${badge}`}>
+                        <Icon size={12} />
+                        {label}
+                      </Badge>
+                    );
+                  })()}
                 </TableCell>
                 <TableCell>
-                  <Badge variant="secondary" className={statusColors[p.status]}>{p.status}</Badge>
+                  <Badge variant="outline" className={`gap-1.5 whitespace-nowrap ${statusStyle(p.status).badge}`}>
+                    <span className={`h-2 w-2 rounded-full ${statusStyle(p.status).dot}`} />
+                    {p.status}
+                  </Badge>
                 </TableCell>
                 {/* <TableCell>{formatDateTime(p.created_at)}</TableCell> */}
                 <TableCell>

@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Plus, Eye, Pencil, Link2, Trash2, Layers, FileDown, Loader2, ClipboardList, History, Tag } from 'lucide-react';
+import { Plus, Eye, Pencil, Link2, Trash2, Layers, FileDown, Loader2, ClipboardList, History, Tag, CheckCircle2, Clock } from 'lucide-react';
 import ResetFiltersButton from '@/components/ResetFiltersButton';
 import DataTablePagination, { DEFAULT_PER_PAGE } from '@/components/DataTablePagination';
 import { PropertyListState, readPropertyListState } from '@/lib/propertyListState';
@@ -29,15 +29,24 @@ import PropertyLogDialog from '@/components/PropertyLogDialog';
 import PropertySoumsDialog from '@/components/PropertySoumsDialog';
 import { Label } from '@/components/ui/label';
 
-// The table has no status / marketing columns: the row background tints by
-// status and a stripe on the row's start edge marks marketing status.
-const statusRowColors: Record<string, string> = {
-  'متاح': 'bg-green-50 hover:bg-green-100/70',
-  'محجوز': 'bg-amber-50 hover:bg-amber-100/70',
-  'مباع': 'bg-gray-100 hover:bg-gray-200/70',
+// Same colour scheme as RentalPropertiesPage. The table has no الحالة column,
+// so the status is carried by the stripe on the row's start edge (and the row
+// tooltip); حالة التسويق gets its own outlined badge.
+type StatusStyle = { dot: string; stripe: string };
+const STATUS_STYLES: Record<string, StatusStyle> = {
+  'متاح':  { dot: 'bg-green-500', stripe: 'border-s-green-500' },
+  'محجوز': { dot: 'bg-amber-500', stripe: 'border-s-amber-500' },
+  'مباع':  { dot: 'bg-gray-500',  stripe: 'border-s-gray-400' },
 };
-const marketingStripe = (marketed: boolean) =>
-  `border-s-4 ${marketed ? 'border-s-primary' : 'border-s-red-400'}`;
+// Statuses are a lookup, so an unknown one falls back to neutral grey.
+const FALLBACK_STATUS_STYLE: StatusStyle = { dot: 'bg-slate-400', stripe: 'border-s-slate-300' };
+const statusStyle = (status: string) => STATUS_STYLES[status] ?? FALLBACK_STATUS_STYLE;
+
+/** Teal / rose, colours الحالة does not use, so the two never read as the same thing. */
+const MARKETING_STYLES = {
+  done:    { label: 'تم',     Icon: CheckCircle2, badge: 'bg-teal-50 text-teal-700 border-teal-500' },
+  pending: { label: 'لم يتم', Icon: Clock,        badge: 'bg-rose-50 text-rose-700 border-rose-400' },
+} as const;
 
 // Area input step (م²). Filtering by area uses two free-text number inputs
 // (from / to); an empty input means "unbounded" on that side.
@@ -588,16 +597,26 @@ const SalePropertiesPage = () => {
         <ResetFiltersButton show={hasActiveFilters} onReset={resetFilters} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-        <span className="font-medium">الحالة:</span>
-        {Object.keys(statusRowColors).map(s => (
-          <span key={s} className="flex items-center gap-1">
-            <span className={`h-3 w-3 rounded-sm border ${statusRowColors[s]}`} />{s}
-          </span>
-        ))}
-        <span className="font-medium ms-2">التسويق:</span>
-        <span className="flex items-center gap-1"><span className="h-3 w-1 rounded-sm bg-primary" />تم</span>
-        <span className="flex items-center gap-1"><span className="h-3 w-1 rounded-sm bg-red-400" />لم يتم</span>
+      {/* Colour legend */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-medium text-foreground">الحالة:</span>
+          {Object.entries(STATUS_STYLES).map(([name, st]) => (
+            <span key={name} className="inline-flex items-center gap-1.5">
+              <span className={`h-2.5 w-2.5 rounded-full ${st.dot}`} />
+              {name}
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-medium text-foreground">التسويق:</span>
+          {Object.values(MARKETING_STYLES).map(({ label, Icon, badge }) => (
+            <span key={label} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${badge}`}>
+              <Icon size={12} />
+              {label}
+            </span>
+          ))}
+        </div>
       </div>
 
       <div className="bg-card rounded-lg border overflow-x-auto">
@@ -636,10 +655,10 @@ const SalePropertiesPage = () => {
             ) : properties.map((p, i) => (
               <TableRow
                 key={p.id}
-                className={statusRowColors[p.status]}
                 title={`${p.status} · التسويق: ${p.marketing_status ? 'تم' : 'لم يتم'}`}
               >
-                <TableCell className={marketingStripe(!!p.marketing_status)}>{p.property_code}</TableCell>
+                {/* A stripe on the first cell lets the status be scanned down the list at a glance. */}
+                <TableCell className={`border-s-4 ${statusStyle(p.status).stripe}`}>{p.property_code}</TableCell>
                 <TableCell className="font-medium">{p.name}</TableCell>
                 <TableCell>{p.owner_name}</TableCell>
                 <TableCell>{p.category}</TableCell>
@@ -648,9 +667,15 @@ const SalePropertiesPage = () => {
                   <Badge variant={p.is_filmed ? 'default' : 'secondary'}>{p.is_filmed ? 'نعم' : 'لا'}</Badge>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={p.marketing_status ? 'default' : 'secondary'}>
-                    {p.marketing_status ? 'تم' : 'لم يتم'}
-                  </Badge>
+                  {(() => {
+                    const { label, Icon, badge } = MARKETING_STYLES[p.marketing_status ? 'done' : 'pending'];
+                    return (
+                      <Badge variant="outline" className={`gap-1 whitespace-nowrap ${badge}`}>
+                        <Icon size={12} />
+                        {label}
+                      </Badge>
+                    );
+                  })()}
                 </TableCell>
                 <TableCell>{p.activity || '-'}</TableCell>
                 <TableCell className="max-w-[200px] truncate">{p.address}</TableCell>
