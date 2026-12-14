@@ -8,6 +8,8 @@ import { toast } from 'sonner';
 import { Client, ClientType } from '@/types';
 import { CLIENT_TYPES } from '@/lib/clientTypes';
 import { clientsService } from '@/services/clients';
+import { AssignableUser } from '@/services/settings';
+import ResponsibleUserSelect from './ResponsibleUserSelect';
 
 interface QuickAddClientDialogProps {
   open: boolean;
@@ -22,8 +24,10 @@ const QuickAddClientDialog: React.FC<QuickAddClientDialogProps> = ({ open, onOpe
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [type, setType] = useState<ClientType>(defaultType);
+  const [activity, setActivity] = useState('');
   const [repName, setRepName] = useState('');
   const [repPhone, setRepPhone] = useState('');
+  const [responsibleUser, setResponsibleUser] = useState<AssignableUser>();
   const [saving, setSaving] = useState(false);
 
   // The dialog instance is kept mounted across opens, so the initial state above
@@ -45,14 +49,16 @@ const QuickAddClientDialog: React.FC<QuickAddClientDialogProps> = ({ open, onOpe
         phone,
         email: email || undefined,
         type,
-        // Representative data belongs to companies only — drop it for any other type.
+        // Company data belongs to companies only — drop it for any other type.
+        company_activity: isCompany ? activity || undefined : undefined,
         company_rep_name: isCompany ? repName : undefined,
         company_rep_phone: isCompany ? repPhone : undefined,
+        responsible_user_id: responsibleUser ? String(responsibleUser.id) : null,
         status: 'نشط',
       });
       onClientAdded(newClient);
       toast.success('تم إضافة العميل بنجاح');
-      setName(''); setPhone(''); setEmail(''); setType(defaultType); setRepName(''); setRepPhone('');
+      setName(''); setPhone(''); setEmail(''); setType(defaultType); setActivity(''); setRepName(''); setRepPhone(''); setResponsibleUser(undefined);
       onOpenChange(false);
     } catch {
       toast.error('فشل إضافة العميل');
@@ -96,6 +102,12 @@ const QuickAddClientDialog: React.FC<QuickAddClientDialogProps> = ({ open, onOpe
             </RadioGroup>
           </div>
           {isCompany && (
+            <div>
+              <Label>نشاط الشركة</Label>
+              <Input value={activity} onChange={e => setActivity(e.target.value)} maxLength={255} />
+            </div>
+          )}
+          {isCompany && (
             <div className="space-y-4 rounded-md border bg-muted/50 p-3">
               <p className="text-sm font-medium">بيانات ممثل الشركة</p>
               <div>
@@ -108,6 +120,14 @@ const QuickAddClientDialog: React.FC<QuickAddClientDialogProps> = ({ open, onOpe
               </div>
             </div>
           )}
+          <div>
+            <Label>الموظف المسؤول</Label>
+            <ResponsibleUserSelect
+              value={responsibleUser ? String(responsibleUser.id) : ''}
+              selectedName={responsibleUser?.name}
+              onChange={setResponsibleUser}
+            />
+          </div>
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>إلغاء</Button>

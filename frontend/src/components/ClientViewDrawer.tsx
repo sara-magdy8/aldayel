@@ -82,8 +82,10 @@ const ClientViewDrawer: React.FC<ClientViewDrawerProps> = ({
             <InfoRow label="رقم الهاتف" value={client.phone} />
             <InfoRow label="البريد الإلكتروني" value={client.email} />
             <InfoRow label="نوع العميل" value={client.type} />
+            <InfoRow label="نشاط الشركة" value={client.company_activity} />
             <InfoRow label="اسم ممثل الشركة" value={client.company_rep_name} />
             <InfoRow label="رقم هاتف الممثل" value={client.company_rep_phone} />
+            <InfoRow label="الموظف المسؤول" value={client.responsible_user_name} />
             <InfoRow label="الحالة" value={client.status} />
             <InfoRow label="الملاحظات" value={client.notes} />
             <InfoRow label="تاريخ الإضافة" value={client.created_at} />

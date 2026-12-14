@@ -11,8 +11,8 @@ class Client extends Model
 
     protected $fillable = [
         'full_name', 'phone', 'email', 'type',
-        'company_rep_name', 'company_rep_phone',
-        'notes', 'status'
+        'company_activity', 'company_rep_name', 'company_rep_phone',
+        'responsible_user_id', 'notes', 'status'
     ];
 
     // ── type <-> tinyint ───────────────────────────────────────
@@ -66,6 +66,28 @@ class Client extends Model
         $this->attributes['status'] = self::statusValue($value);
     }
 
+    /** الموظف المسؤول — the system user who looks after this client. */
+    public function responsibleUser()
+    {
+        return $this->belongsTo(User::class, 'responsible_user_id');
+    }
+
+    // ── المفضلات — see ClientPreferenceController ───────────────
+    public function preferredAreas()
+    {
+        return $this->belongsToMany(Area::class, 'area_client')->withTimestamps();
+    }
+
+    public function preferredBuildingStatuses()
+    {
+        return $this->belongsToMany(BuildingStatus::class, 'building_status_client')->withTimestamps();
+    }
+
+    public function preferredPropertyCats()
+    {
+        return $this->belongsToMany(PropertyCat::class, 'client_property_cat')->withTimestamps();
+    }
+
     public function ownedProperties()
     {
         return $this->hasMany(Property::class, 'owner_id');
@@ -94,5 +116,11 @@ class Client extends Model
     public function soums()
     {
         return $this->hasMany(Soum::class);
+    }
+
+    /** Bids this client brought as the الوسيط. */
+    public function brokeredSoums()
+    {
+        return $this->hasMany(Soum::class, 'broker_id');
     }
 }

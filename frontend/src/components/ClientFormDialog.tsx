@@ -8,6 +8,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
 import { Client, ClientType } from '@/types';
 import { CLIENT_TYPES } from '@/lib/clientTypes';
+import ResponsibleUserSelect from './ResponsibleUserSelect';
 
 interface ClientFormDialogProps {
   open: boolean;
@@ -18,7 +19,8 @@ interface ClientFormDialogProps {
 
 const EMPTY_FORM = {
   full_name: '', phone: '', email: '', type: 'فرد' as ClientType, notes: '',
-  company_rep_name: '', company_rep_phone: '',
+  company_activity: '', company_rep_name: '', company_rep_phone: '',
+  responsible_user_id: '', responsible_user_name: '',
   // الحالة — stored as 1/0 on the backend, carried here as the label the API expects.
   status: 'نشط' as Client['status'],
 };
@@ -32,8 +34,11 @@ const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, onOpenChange,
       setForm({
         full_name: client.full_name, phone: client.phone, email: client.email || '',
         type: client.type, notes: client.notes || '',
+        company_activity: client.company_activity || '',
         company_rep_name: client.company_rep_name || '',
         company_rep_phone: client.company_rep_phone || '',
+        responsible_user_id: client.responsible_user_id || '',
+        responsible_user_name: client.responsible_user_name || '',
         status: client.status,
       });
     } else {
@@ -53,9 +58,13 @@ const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, onOpenChange,
       phone: form.phone,
       email: form.email || undefined,
       type: form.type,
-      // Representative data belongs to companies only — drop it for any other type.
+      // Company data belongs to companies only — drop it for any other type.
+      // Activity is sent even when blank, so clearing it on edit is saved.
+      company_activity: isCompany ? form.company_activity : undefined,
       company_rep_name: isCompany ? form.company_rep_name : undefined,
       company_rep_phone: isCompany ? form.company_rep_phone : undefined,
+      // null rather than undefined, so clearing it on edit is saved.
+      responsible_user_id: form.responsible_user_id || null,
       notes: form.notes || undefined,
       status: form.status,
       created_at: client?.created_at || new Date().toISOString().split('T')[0],
@@ -98,6 +107,12 @@ const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, onOpenChange,
             <Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} dir="ltr" className="text-left" />
           </div>
           {isCompany && (
+            <div>
+              <Label>نشاط الشركة</Label>
+              <Input value={form.company_activity} onChange={e => setForm(f => ({ ...f, company_activity: e.target.value }))} maxLength={255} />
+            </div>
+          )}
+          {isCompany && (
             <div className="space-y-4 rounded-md border bg-muted p-3">
               <p className="text-sm font-medium">بيانات ممثل الشركة</p>
               <div>
@@ -110,6 +125,14 @@ const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, onOpenChange,
               </div>
             </div>
           )}
+          <div>
+            <Label>الموظف المسؤول</Label>
+            <ResponsibleUserSelect
+              value={form.responsible_user_id}
+              selectedName={form.responsible_user_name}
+              onChange={u => setForm(f => ({ ...f, responsible_user_id: u ? String(u.id) : '', responsible_user_name: u?.name ?? '' }))}
+            />
+          </div>
           <div>
             <Label>الملاحظات</Label>
             <Textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={3} />

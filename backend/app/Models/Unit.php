@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasScopedCategory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Support\Str;
 
 class Unit extends Model
 {
-    use HasFactory;
+    use HasFactory, HasScopedCategory;
 
     protected $fillable = [
         'property_id', 'unit_number', 'unit_type', 'property_cat_id', 'floor',
@@ -36,6 +37,14 @@ class Unit extends Model
                 $unit->public_link_token = Str::uuid();
             }
         });
+    }
+
+    /** A unit's lists follow the property it sits under. */
+    protected function categorySide(): string
+    {
+        // Queried rather than read through the relation, which would leave the
+        // whole property loaded on the unit and in its payload.
+        return Property::whereKey($this->property_id)->value('listing_type') ?? $this->listing_type;
     }
 
     public function propertyCat()

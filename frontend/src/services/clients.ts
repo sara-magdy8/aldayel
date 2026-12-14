@@ -13,12 +13,17 @@ export interface PaginatedClients {
   per_page: number;
 }
 
+/** Filter value for clients with no الموظف المسؤول; the backend reads it as "unassigned". */
+export const NO_RESPONSIBLE_USER = 'none';
+
 export interface ClientFilters {
   search?: string;
   type?: string[];
   status?: string[];
   /** الصفة — 'مالك' / 'مشتري' / 'مستأجر', derived from what the client is attached to. */
   role?: string[];
+  /** الموظف المسؤول — user ids, and/or NO_RESPONSIBLE_USER. */
+  responsible_user_id?: string[];
   page?: number;
   /** Page size; backend default is 5 and it caps the value at 500. */
   per_page?: number;
@@ -55,6 +60,13 @@ export interface ClientStats {
   property_managers: number;
 }
 
+/** المفضلات — lookup ids the client prefers, as strings to match the multi-selects. */
+export interface ClientPreferences {
+  area_ids: string[];
+  building_status_ids: string[];
+  property_cat_ids: string[];
+}
+
 export type ClientFormData = Omit<Client, 'id' | 'created_at'>;
 
 export interface ClientWithRelations extends Client {
@@ -73,6 +85,7 @@ function buildQuery(filters: ClientFilters): string {
   appendArrayParam(params, 'type',   filters.type);
   appendArrayParam(params, 'status', filters.status);
   appendArrayParam(params, 'role',   filters.role);
+  appendArrayParam(params, 'responsible_user_id', filters.responsible_user_id);
   if (filters.page   && filters.page   > 1)    params.set('page',   String(filters.page));
   if (filters.per_page != null)                params.set('per_page', String(filters.per_page));
   const qs = params.toString();
@@ -81,7 +94,19 @@ function buildQuery(filters: ClientFilters): string {
 
 /** Ensure model IDs are always strings so they match the TypeScript type. */
 function normaliseClient(raw: Record<string, unknown>): Client {
-  return { ...(raw as unknown as Client), id: String(raw.id) };
+  return {
+    ...(raw as unknown as Client),
+    id: String(raw.id),
+    responsible_user_id: raw.responsible_user_id != null ? String(raw.responsible_user_id) : null,
+  };
+}
+
+function normalisePreferences(raw: Record<keyof ClientPreferences, number[]>): ClientPreferences {
+  return {
+    area_ids: raw.area_ids.map(String),
+    building_status_ids: raw.building_status_ids.map(String),
+    property_cat_ids: raw.property_cat_ids.map(String),
+  };
 }
 
 // ── Service ────────────────────────────────────────────────────────────────
@@ -120,7 +145,7 @@ export const clientsService = {
 
   async show(id: string): Promise<ClientWithRelations> {
     const raw = await apiClient.get<Record<string, unknown>>(`/clients/${id}`);
-    const details = { ...(normaliseClient(raw) as Client), ...raw } as ClientWithRelations;
+    const details = { ...raw, ...normaliseClient(raw) } as ClientWithRelations;
     // Collections arrive raw (nested `property`, string amount, ISO dates) — flatten
     // them through the collections normaliser so they match the `Collection` type.
     details.collections = ((raw.collections as RawCollection[]) ?? []).map(normaliseCollection);
@@ -135,6 +160,16 @@ export const clientsService = {
   async update(id: string, data: Partial<ClientFormData>): Promise<Client> {
     const raw = await apiClient.put<Record<string, unknown>>(`/clients/${id}`, data);
     return normaliseClient(raw);
+  },
+
+  /** GET /api/clients/{id}/preferences */
+  async preferences(id: string): Promise<ClientPreferences> {
+    return normalisePreferences(await apiClient.get(`/clients/${id}/preferences`));
+  },
+
+  /** PUT /api/clients/{id}/preferences — replaces all three lists; an empty one is cleared. */
+  async savePreferences(id: string, data: ClientPreferences): Promise<ClientPreferences> {
+    return normalisePreferences(await apiClient.put(`/clients/${id}/preferences`, data));
   },
 
   remove(id: string): Promise<{ message: string }> {

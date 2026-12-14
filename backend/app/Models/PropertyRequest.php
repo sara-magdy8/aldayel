@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasScopedCategory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class PropertyRequest extends Model
 {
-    use HasFactory;
+    use HasFactory, HasScopedCategory;
 
     protected $table = 'requests';
 
@@ -112,6 +113,11 @@ class PropertyRequest extends Model
     public function setStatusAttribute($value): void
     {
         $this->attributes['request_status_id'] = RequestStatus::idForName($value);
+    }
+
+    protected function categorySide(): string
+    {
+        return $this->request_type;
     }
 
     // ── category <-> property_cat_id ───────────────────────────

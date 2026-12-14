@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
-import { formatDate, formatDateTime } from '@/lib/utils';
+import { cn, formatDate, formatDateTime } from '@/lib/utils';
 import { Property } from '@/types';
 import { ApiError } from '@/services/api';
 import { Soum, SoumFormData, SoumType, SOUM_TYPES, SOUM_TYPE_INDIRECT, soumsService } from '@/services/soums';
@@ -30,19 +30,21 @@ interface PropertySoumsDialogProps {
   onChanged?: () => void;
 }
 
-/** A blank form — the date defaults to today, the common case when logging a bid. */
+const RequiredMark = () => <span className="text-destructive">*</span>;
+
+/** A blank form — no type yet, so only نوع السوم shows until one is picked; the date defaults to today, the common case when logging a bid. */
 const emptyForm = (): SoumFormData => ({
   client_id: '',
   soum_date: new Date().toISOString().slice(0, 10),
   amount: 0,
-  soum_type: 'مباشر',
-  broker_name: '',
-  broker_phone: '',
+  soum_type: '',
+  broker_id: '',
 });
 
 /**
- * Prefill the form from an existing bid for editing. Old bids never linked to
- * a client open with the picker empty, and one must be chosen to save.
+ * Prefill the form from an existing bid for editing. Old bids whose
+ * bidder or broker was never linked to a client open with that picker empty,
+ * and one must be chosen to save wherever the type requires it.
  */
 const formFromSoum = (soum: Soum): SoumFormData => ({
   client_id: soum.client_id ?? '',
@@ -50,8 +52,9 @@ const formFromSoum = (soum: Soum): SoumFormData => ({
   soum_date: soum.soum_date,
   amount: soum.amount,
   soum_type: soum.soum_type,
-  broker_name: soum.broker_name ?? '',
-  broker_phone: soum.broker_phone ?? '',
+  broker_id: soum.broker_id ?? '',
+  broker_name: soum.broker_id ? soum.broker_name : undefined,
+  broker_phone: soum.broker_id ? soum.broker_phone : undefined,
 });
 
 /**
@@ -67,6 +70,7 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
   const [editing, setEditing] = useState<{ id?: string; data: SoumFormData } | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickAddTarget, setQuickAddTarget] = useState<'client' | 'broker'>('client');
   // Whether this session changed anything, so close knows to refresh the row.
   const dirty = useRef(false);
 
@@ -100,12 +104,12 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
 
   const isIndirect = editing?.data.soum_type === SOUM_TYPE_INDIRECT;
 
-  // Every field is required; the broker pair only exists for a غير مباشر bid.
+  // مباشر needs its bidder; غير مباشر needs its broker, and the bidder is optional.
   const canSave = !!editing
-    && !!editing.data.client_id
+    && !!editing.data.soum_type
+    && (isIndirect ? !!editing.data.broker_id : !!editing.data.client_id)
     && !!editing.data.soum_date
     && editing.data.amount > 0
-    && (!isIndirect || (!!editing.data.broker_name?.trim() && !!editing.data.broker_phone?.trim()))
     && !saving;
 
   const updateField = <K extends keyof SoumFormData>(key: K, value: SoumFormData[K]) =>
@@ -119,8 +123,7 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
       // sending it would leave the two sides disagreeing on what was saved.
       const payload: SoumFormData = {
         ...editing.data,
-        broker_name: isIndirect ? editing.data.broker_name?.trim() : undefined,
-        broker_phone: isIndirect ? editing.data.broker_phone?.trim() : undefined,
+        broker_id: isIndirect ? editing.data.broker_id : '',
       };
 
       if (editing.id) {
@@ -145,12 +148,37 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
   const fetchActiveClients = (search: string) =>
     clientsService.options({ search: search || undefined, status: ['نشط'] });
 
+  // الوسيط is picked from active clients of type وسيط, as on the property form.
+  const fetchBrokers = (search: string) =>
+    clientsService.options({ search: search || undefined, type: ['وسيط'], status: ['نشط'] });
+
   const clientLabel = (c: ClientOption) => (c.phone ? `${c.full_name} — ${c.phone}` : c.full_name);
 
   const pickClient = (client?: ClientOption) =>
     setEditing(prev => (prev
       ? { ...prev, data: { ...prev.data, client_id: client?.id ?? '', client_name: client?.full_name } }
       : prev));
+
+  const pickBroker = (broker?: ClientOption) =>
+    setEditing(prev => (prev
+      ? { ...prev, data: { ...prev.data, broker_id: broker?.id ?? '', broker_name: broker?.full_name, broker_phone: broker?.phone } }
+      : prev));
+
+  const openQuickAdd = (target: 'client' | 'broker') => {
+    setQuickAddTarget(target);
+    setQuickAddOpen(true);
+  };
+
+  /** Select the client just created in the picker that opened the dialog. */
+  const handleClientAdded = (client: ClientOption) => {
+    if (quickAddTarget === 'client') return pickClient(client);
+    // The dialog lets the type be changed, and the backend only takes a وسيط here.
+    if (client.type !== 'وسيط') {
+      toast.error('العميل المضاف ليس من نوع وسيط، لذلك لم يتم اختياره');
+      return;
+    }
+    pickBroker(client);
+  };
 
   const handleDelete = async () => {
     if (!deleteId) return;
@@ -188,84 +216,123 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
 
           {editing ? (
             <div className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label>اسم السوام *</Label>
-                  <AsyncSearchableSelect
-                    value={editing.data.client_id}
-                    onSelect={pickClient}
-                    onClear={() => pickClient()}
-                    fetchOptions={fetchActiveClients}
-                    optionValue={c => c.id}
-                    optionLabel={clientLabel}
-                    selectedLabel={editing.data.client_name}
-                    placeholder="اختر سوام"
-                    searchPlaceholder="ابحث بالاسم أو رقم الهاتف..."
-                    emptyText="لا يوجد بيانات مطابقة"
-                  />
-                  <Button variant="link" size="sm" className="p-0 h-auto text-primary" onClick={() => setQuickAddOpen(true)}>
-                    <Plus size={14} className="ml-1" />
-                    إضافة جديد
-                  </Button>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="soum-date">التاريخ *</Label>
-                  <Input
-                    id="soum-date"
-                    type="date"
-                    value={editing.data.soum_date}
-                    onChange={e => updateField('soum_date', e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="soum-amount">مبلغ السوم (د.ك) *</Label>
-                  <Input
-                    id="soum-amount"
-                    type="number"
-                    min={0}
-                    step="0.001"
-                    dir="ltr"
-                    className="text-left"
-                    value={editing.data.amount || ''}
-                    onChange={e => updateField('amount', Number(e.target.value))}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>نوع السوم *</Label>
+              {/* نوع السوم comes first: it decides which fields follow. */}
+              <div className="space-y-1.5">
+                <Label>نوع السوم <RequiredMark /></Label>
+                <div className="space-y-2 rounded-lg border bg-card p-3">
                   <RadioGroup
+                    dir="rtl"
                     value={editing.data.soum_type}
                     onValueChange={v => updateField('soum_type', v as SoumType)}
-                    className="flex items-center gap-6 pt-2"
+                    className="grid gap-3 sm:grid-cols-2"
                   >
                     {SOUM_TYPES.map((t, i) => (
-                      <div key={t} className="flex items-center gap-2">
+                      <Label
+                        key={t}
+                        htmlFor={`soum-type-${i}`}
+                        className={cn(
+                          'flex cursor-pointer items-center gap-3 rounded-md border p-4 font-normal transition-colors',
+                          editing.data.soum_type === t ? 'border-primary bg-primary/10' : 'bg-muted/30 hover:bg-muted/60',
+                        )}
+                      >
                         <RadioGroupItem value={t} id={`soum-type-${i}`} />
-                        <Label htmlFor={`soum-type-${i}`} className="cursor-pointer font-normal">{t}</Label>
-                      </div>
+                        {t}
+                      </Label>
                     ))}
                   </RadioGroup>
+                  <p className="text-xs text-muted-foreground">
+                    {!editing.data.soum_type
+                      ? 'اختر نوع السوم لعرض بقية الحقول.'
+                      : isIndirect
+                        ? 'سوم غير مباشر: اسم السوام اختياري، والوسيط مطلوب.'
+                        : 'سوم مباشر: اسم السوام مطلوب.'}
+                  </p>
                 </div>
               </div>
 
-              {/* الوسيط only exists for a غير مباشر bid. */}
-              {isIndirect && (
-                <div className="grid gap-4 md:grid-cols-2 rounded-md border bg-muted/50 p-3">
+              {editing.data.soum_type && (
+                <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="soum-broker-name">اسم الوسيط *</Label>
+                    <Label>
+                      اسم السوام{' '}
+                      {isIndirect
+                        ? <span className="text-xs font-normal text-muted-foreground">(اختياري)</span>
+                        : <RequiredMark />}
+                    </Label>
+                    <AsyncSearchableSelect
+                      value={editing.data.client_id}
+                      onSelect={pickClient}
+                      onClear={() => pickClient()}
+                      fetchOptions={fetchActiveClients}
+                      optionValue={c => c.id}
+                      optionLabel={clientLabel}
+                      selectedLabel={editing.data.client_name}
+                      placeholder="اختر من العملاء"
+                      searchPlaceholder="ابحث بالاسم أو رقم الهاتف..."
+                      emptyText="لا يوجد بيانات مطابقة"
+                    />
+                    <Button variant="link" size="sm" className="p-0 h-auto text-primary" onClick={() => openQuickAdd('client')}>
+                      <Plus size={14} className="ml-1" />
+                      إضافة عميل جديد
+                    </Button>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="soum-date">التاريخ <RequiredMark /></Label>
                     <Input
-                      id="soum-broker-name"
-                      value={editing.data.broker_name ?? ''}
-                      onChange={e => updateField('broker_name', e.target.value)}
+                      id="soum-date"
+                      type="date"
+                      value={editing.data.soum_date}
+                      onChange={e => updateField('soum_date', e.target.value)}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="soum-broker-phone">رقم هاتف الوسيط *</Label>
+                    <Label htmlFor="soum-amount">مبلغ السوم (د.ك) <RequiredMark /></Label>
                     <Input
-                      id="soum-broker-phone"
+                      id="soum-amount"
+                      type="number"
+                      min={0}
+                      step="0.001"
                       dir="ltr"
                       className="text-left"
+                      value={editing.data.amount || ''}
+                      onChange={e => updateField('amount', Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* الوسيط only exists for a غير مباشر bid. */}
+              {isIndirect && (
+                <div className="grid gap-4 rounded-lg border bg-muted/50 p-4 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label>اسم الوسيط <RequiredMark /></Label>
+                    <AsyncSearchableSelect
+                      value={editing.data.broker_id}
+                      onSelect={pickBroker}
+                      onClear={() => pickBroker()}
+                      fetchOptions={fetchBrokers}
+                      optionValue={c => c.id}
+                      optionLabel={clientLabel}
+                      selectedLabel={editing.data.broker_name}
+                      placeholder="اختر وسيطاً من قائمة العملاء"
+                      searchPlaceholder="ابحث بالاسم أو رقم الهاتف..."
+                      emptyText="لا يوجد وسيط مطابق"
+                    />
+                    <Button variant="link" size="sm" className="p-0 h-auto text-primary" onClick={() => openQuickAdd('broker')}>
+                      <Plus size={14} className="ml-1" />
+                      إضافة عميل جديد
+                    </Button>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="soum-broker-phone">رقم هاتف الوسيط <RequiredMark /></Label>
+                    {/* Read-only: the number lives on the client's card. */}
+                    <Input
+                      id="soum-broker-phone"
+                      readOnly
+                      dir={editing.data.broker_phone ? 'ltr' : 'rtl'}
+                      className="text-left"
                       value={editing.data.broker_phone ?? ''}
-                      onChange={e => updateField('broker_phone', e.target.value)}
+                      placeholder="يُعبّأ تلقائياً من بيانات العميل"
                     />
                   </div>
                 </div>
@@ -369,7 +436,12 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
       </Dialog>
 
       {/* A new client is created active, so it can be selected straight away. */}
-      <QuickAddClientDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} onClientAdded={pickClient} />
+      <QuickAddClientDialog
+        open={quickAddOpen}
+        onOpenChange={setQuickAddOpen}
+        onClientAdded={handleClientAdded}
+        defaultType={quickAddTarget === 'broker' ? 'وسيط' : 'فرد'}
+      />
 
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent dir="rtl">

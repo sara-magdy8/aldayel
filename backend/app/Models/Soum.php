@@ -14,7 +14,7 @@ class Soum extends Model
 
     protected $fillable = [
         'property_id', 'client_id', 'soum_date', 'amount',
-        'soum_type', 'broker_name', 'broker_phone',
+        'soum_type', 'broker_id', 'broker_name', 'broker_phone',
         // Set by the controller from the authenticated user, never from input.
         'created_by',
     ];
@@ -23,7 +23,7 @@ class Soum extends Model
     // has no business in a bid row.
     protected $appends = ['created_by_name', 'client_name'];
 
-    protected $hidden = ['creator', 'client'];
+    protected $hidden = ['creator', 'client', 'broker'];
 
     protected $casts = [
         // Format-pinned on purpose. A bare `date` cast serialises to UTC, and the
@@ -70,7 +70,35 @@ class Soum extends Model
         return $this->belongsTo(Client::class);
     }
 
-    /** The bidder's name; null only on old bids that were never linked to a client. */
+    /** الوسيط — the client (type = وسيط) who brought a غير مباشر bid. */
+    public function broker()
+    {
+        return $this->belongsTo(Client::class, 'broker_id');
+    }
+
+    // The broker_name / broker_phone columns hold free text from before
+    // broker_id; they are the fallback for bids never linked to a broker.
+    public function getBrokerNameAttribute($value): ?string
+    {
+        return $this->broker?->full_name ?? $value;
+    }
+
+    public function getBrokerPhoneAttribute($value): ?string
+    {
+        return $this->broker?->phone ?? $value;
+    }
+
+    /** Who the bid came from, for سجل العقار: the bidder, else the broker. */
+    public function partyLabel(): string
+    {
+        if ($this->client_name) {
+            return "من {$this->client_name}";
+        }
+
+        return $this->broker_name ? "عبر الوسيط {$this->broker_name}" : '';
+    }
+
+    /** The bidder's name; null on a غير مباشر bid without one, and on old unlinked bids. */
     public function getClientNameAttribute(): ?string
     {
         return $this->client?->full_name;

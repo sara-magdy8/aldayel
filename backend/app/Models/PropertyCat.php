@@ -18,6 +18,22 @@ class PropertyCat extends Model
     ];
 
     /**
+     * The row holding this category's name on the given side: the row itself when
+     * it is already there, else its same-named counterpart. Unchanged when that
+     * side has no such name.
+     */
+    public static function idOnSide(int $id, $listingType): int
+    {
+        $cat = static::find($id);
+
+        if (! $cat || $cat->{static::listingColumn($listingType)}) {
+            return $id;
+        }
+
+        return static::forListing($listingType)->where('name', $cat->name)->orderBy('id')->value('id') ?? $id;
+    }
+
+    /**
      * The users responsible for this category. Shared by both sides of a
      * category that is in the الإيجار and البيع lists at once (see the
      * property_cat_user migration).

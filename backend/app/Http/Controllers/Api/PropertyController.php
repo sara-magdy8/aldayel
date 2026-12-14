@@ -62,7 +62,7 @@ class PropertyController extends Controller
         // topSoum / soums_count feed the list's السوم column and are loaded here
         // rather than in PAYLOAD_RELATIONS — no other endpoint renders that
         // summary, and the options query would carry the subqueries for nothing.
-        $query = Property::with([...self::PAYLOAD_RELATIONS, 'topSoum'])->withCount('soums');
+        $query = Property::with([...self::PAYLOAD_RELATIONS, 'topSoum.broker'])->withCount('soums');
 
         if ($request->listing_type)   $query->where('listing_type', Property::listingTypeValue($request->listing_type));
         if ($ids = $this->lookupIds(PropertyStatus::class, $request->status))          $query->whereIn('property_status_id', $ids);

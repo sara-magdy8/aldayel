@@ -115,7 +115,8 @@ export const lookupsService = {
       paymentTypes: names(paymentTypes),
       paymentTerms: names(paymentTerms),
       paymentBeneficiaries: names(paymentBeneficiaries),
-      propertyCats: names(propertyCats),
+      // Deduplicated: a name may be one row for rental and another for sale.
+      propertyCats: [...new Set(names(propertyCats))],
       propertyStatuses: names(propertyStatuses),
       requestStatuses: names(requestStatuses),
       contractStatuses: names(contractStatuses),

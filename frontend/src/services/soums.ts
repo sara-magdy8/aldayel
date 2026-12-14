@@ -20,6 +20,7 @@ interface RawSoum {
   /** `decimal:3` cast — Laravel hands this back as a string. */
   amount: string | number;
   soum_type: SoumType;
+  broker_id: number | null;
   broker_name: string | null;
   broker_phone: string | null;
   created_by_name: string | null;
@@ -31,14 +32,15 @@ interface RawSoum {
 export interface Soum {
   id: string;
   property_id: string;
-  /** اسم السوام — the bidding client. Missing only on old bids never linked to one. */
+  /** اسم السوام — the bidding client. Optional on غير مباشر bids, and missing on old unlinked ones. */
   client_id?: string;
   client_name?: string;
   /** YYYY-MM-DD, ready for an `<input type="date">`. */
   soum_date: string;
   amount: number;
   soum_type: SoumType;
-  /** Filled for غير مباشر bids only. */
+  /** الوسيط — a client of type وسيط, on غير مباشر bids only. Missing on old bids that carry only a typed name. */
+  broker_id?: string;
   broker_name?: string;
   broker_phone?: string;
   /** Name of the user who recorded the bid; missing for bids predating created_by. */
@@ -56,6 +58,7 @@ function normalise(raw: RawSoum): Soum {
     soum_date: raw.soum_date ? raw.soum_date.slice(0, 10) : '',
     amount: Number(raw.amount),
     soum_type: raw.soum_type,
+    broker_id: raw.broker_id != null ? String(raw.broker_id) : undefined,
     broker_name: raw.broker_name ?? undefined,
     broker_phone: raw.broker_phone ?? undefined,
     created_by_name: raw.created_by_name ?? undefined,
@@ -66,14 +69,17 @@ function normalise(raw: RawSoum): Soum {
 // ── DTO ────────────────────────────────────────────────────────────────────
 
 export interface SoumFormData {
-  /** اسم السوام — required; '' only while the form has no pick yet. */
+  /** اسم السوام — required for مباشر, optional for غير مباشر; '' means no pick. */
   client_id: string;
   /** Display only — the picker's label for client_id. Ignored by the backend. */
   client_name?: string;
   soum_date: string;
   amount: number;
-  soum_type: SoumType;
-  /** Required by the backend when soum_type is غير مباشر, ignored otherwise. */
+  /** '' only until the user picks a type on a new bid. */
+  soum_type: SoumType | '';
+  /** Required by the backend when soum_type is غير مباشر, ignored otherwise. '' means no pick. */
+  broker_id: string;
+  /** Display only — the picked broker's name and phone. Ignored by the backend. */
   broker_name?: string;
   broker_phone?: string;
 }

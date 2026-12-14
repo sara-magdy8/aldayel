@@ -126,8 +126,7 @@ class PropertyLogger
         'soum_date'    => ['التاريخ', 'date'],
         'amount'       => ['المبلغ', 'money'],
         'soum_type'    => ['نوع السوم', [0 => 'مباشر', 1 => 'غير مباشر']],
-        'broker_name'  => ['الوسيط', null],
-        'broker_phone' => ['رقم الوسيط', null],
+        'broker_id'    => ['الوسيط', 'client'],
     ];
 
     /**

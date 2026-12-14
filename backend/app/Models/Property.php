@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasScopedCategory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Support\Str;
 
 class Property extends Model
 {
-    use HasFactory;
+    use HasFactory, HasScopedCategory;
 
     protected $fillable = [
         'name', 'property_code', 'property_type', 'listing_type', 'category', 'property_cat_id',
@@ -154,6 +155,11 @@ class Property extends Model
     public function setStatusAttribute($value): void
     {
         $this->attributes['property_status_id'] = PropertyStatus::idForName($value);
+    }
+
+    protected function categorySide(): string
+    {
+        return $this->listing_type;
     }
 
     // ── category <-> property_cat_id ───────────────────────────

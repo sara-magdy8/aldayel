@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Plus, Eye, Pencil, Link2, Trash2, Layers, FileDown, Loader2, ClipboardList, History, Tag, CheckCircle2, Clock } from 'lucide-react';
+import { Plus, Eye, Pencil, Link2, Trash2, Layers, FileDown, Loader2, ClipboardList, History, Tag, CheckCircle2, Clock, Users } from 'lucide-react';
 import ResetFiltersButton from '@/components/ResetFiltersButton';
 import DataTablePagination, { DEFAULT_PER_PAGE } from '@/components/DataTablePagination';
 import { PropertyListState, readPropertyListState } from '@/lib/propertyListState';
@@ -27,6 +27,7 @@ import PropertyFormDrawer from '@/components/PropertyFormDrawer';
 import PropertyViewDrawer from '@/components/PropertyViewDrawer';
 import PropertyLogDialog from '@/components/PropertyLogDialog';
 import PropertySoumsDialog from '@/components/PropertySoumsDialog';
+import PropertyProspectsDialog from '@/components/PropertyProspectsDialog';
 import { Label } from '@/components/ui/label';
 
 // Same colour scheme as RentalPropertiesPage. The table has no الحالة column,
@@ -135,6 +136,8 @@ const SalePropertiesPage = () => {
   const [matchOptions, setMatchOptions] = useState<MatchOptions>(DEFAULT_MATCH_OPTIONS);
   // السوم — the property whose bids dialog is open (null = closed).
   const [soumProperty, setSoumProperty] = useState<Property | null>(null);
+  // العملاء المحتملون — the property whose prospects dialog is open (null = closed).
+  const [prospectsProperty, setProspectsProperty] = useState<Property | null>(null);
 
   // Every "back to page 1" below must skip its first run: on mount nothing has
   // changed yet, and resetting would throw away a page restored from the units page.
@@ -719,6 +722,7 @@ const SalePropertiesPage = () => {
                     {p.status === 'متاح' && (
                       <Button variant="ghost" size="icon" onClick={() => handleShowMatches(p)} title="الطلبات المطابقة"><ClipboardList size={16} /></Button>
                     )}
+                    <Button variant="ghost" size="icon" onClick={() => setProspectsProperty(p)} title="العملاء المحتملون"><Users size={16} /></Button>
                     <Button variant="ghost" size="icon" onClick={() => setLogProperty(p)} title="سجل العقار"><History size={16} /></Button>
                     <Button variant="ghost" size="icon" onClick={() => handleDownloadPdf(p)} disabled={downloadingId === p.id} title="تحميل PDF">
                       {downloadingId === p.id ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />}
@@ -771,6 +775,8 @@ const SalePropertiesPage = () => {
         // added or removed in the dialog only shows up after a refetch.
         onChanged={fetchProperties}
       />
+
+      <PropertyProspectsDialog property={prospectsProperty} onClose={() => setProspectsProperty(null)} />
 
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>

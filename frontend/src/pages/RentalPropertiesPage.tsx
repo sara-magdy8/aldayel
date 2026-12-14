@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Plus, Eye, Pencil, Link2, Trash2, Layers, FileDown, Loader2, ClipboardList, History, CheckCircle2, Clock } from 'lucide-react';
+import { Plus, Eye, Pencil, Link2, Trash2, Layers, FileDown, Loader2, ClipboardList, History, CheckCircle2, Clock, Users } from 'lucide-react';
 import ResetFiltersButton from '@/components/ResetFiltersButton';
 import DataTablePagination, { DEFAULT_PER_PAGE } from '@/components/DataTablePagination';
 import { PropertyListState, readPropertyListState } from '@/lib/propertyListState';
@@ -24,6 +24,7 @@ import MatchCriteriaFields, { DEFAULT_MATCH_OPTIONS } from '@/components/MatchCr
 import PropertyFormDrawer from '@/components/PropertyFormDrawer';
 import PropertyViewDrawer from '@/components/PropertyViewDrawer';
 import PropertyLogDialog from '@/components/PropertyLogDialog';
+import PropertyProspectsDialog from '@/components/PropertyProspectsDialog';
 import { formatDateTime } from '@/lib/utils';
 import { downloadPropertyPdf } from '@/lib/propertyPdf';
 import { Label } from '@/components/ui/label';
@@ -37,7 +38,6 @@ const STATUS_STYLES: Record<string, StatusStyle> = {
   'متاح':  { badge: 'bg-green-100 text-green-800 border-green-300', dot: 'bg-green-500', stripe: 'border-s-green-500' },
   'محجوز': { badge: 'bg-amber-100 text-amber-800 border-amber-300', dot: 'bg-amber-500', stripe: 'border-s-amber-500' },
   'مؤجر':  { badge: 'bg-blue-100 text-blue-800 border-blue-300',    dot: 'bg-blue-500',  stripe: 'border-s-blue-500' },
-  'مباع':  { badge: 'bg-gray-100 text-gray-700 border-gray-300',    dot: 'bg-gray-500',  stripe: 'border-s-gray-400' },
 };
 const FALLBACK_STATUS_STYLE: StatusStyle = {
   badge: 'bg-slate-100 text-slate-700 border-slate-300', dot: 'bg-slate-400', stripe: 'border-s-slate-300',
@@ -122,6 +122,8 @@ const RentalPropertiesPage = () => {
   const [editingProperty, setEditingProperty] = useState<Property | null>(null);
   const [viewProperty, setViewProperty] = useState<Property | null>(null);
   const [logProperty, setLogProperty] = useState<Property | null>(null);
+  // العملاء المحتملون — the property whose prospects dialog is open (null = closed).
+  const [prospectsProperty, setProspectsProperty] = useState<Property | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   // Id of the property whose PDF is currently being generated, so we can show
   // a spinner and block repeat clicks (PDF build is slow on the live server).
@@ -678,6 +680,7 @@ const RentalPropertiesPage = () => {
                     {p.status === 'متاح' && (
                       <Button variant="ghost" size="icon" onClick={() => handleShowMatches(p)} title="الطلبات المطابقة"><ClipboardList size={16} /></Button>
                     )}
+                    <Button variant="ghost" size="icon" onClick={() => setProspectsProperty(p)} title="العملاء المحتملون"><Users size={16} /></Button>
                     <Button variant="ghost" size="icon" onClick={() => setLogProperty(p)} title="سجل العقار"><History size={16} /></Button>
                     <Button variant="ghost" size="icon" onClick={() => handleDownloadPdf(p)} disabled={downloadingId === p.id} title="تحميل PDF">
                       {downloadingId === p.id ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />}
@@ -790,6 +793,8 @@ const RentalPropertiesPage = () => {
           )}
         </DialogContent>
       </Dialog>
+      <PropertyProspectsDialog property={prospectsProperty} onClose={() => setProspectsProperty(null)} />
+
       <PropertyLogDialog property={logProperty} onClose={() => setLogProperty(null)} />
     </div>
   );

@@ -27,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
             \App\Models\SaleContract::class,
             \App\Models\Collection::class,
             \App\Models\Soum::class,
+            \App\Models\PropertyProspect::class,
             \App\Models\PropertyAttachment::class,
         ] as $model) {
             $model::observe(\App\Observers\PropertyLogObserver::class);

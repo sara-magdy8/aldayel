@@ -34,7 +34,9 @@ abstract class Controller
     }
 
     /**
-     * Resolve filter value(s) to lookup-table ids via the model's idForName().
+     * Resolve filter value(s) — names, or already-numeric ids — to lookup-table
+     * ids. A name takes every row bearing it, since a category may be one row for
+     * الإيجار and another for البيع; the query's own listing type narrows it.
      * Returns a de-duplicated list of ids (unresolved names are dropped), or an
      * empty array when there is nothing to filter by.
      *
@@ -43,8 +45,7 @@ abstract class Controller
     protected function lookupIds(string $model, $value): array
     {
         return $this->filterTerms($value)
-            ->map(fn ($v) => $model::idForName($v))
-            ->filter(fn ($id) => $id !== null)
+            ->flatMap(fn ($v) => is_numeric($v) ? [(int) $v] : $model::where('name', $v)->pluck('id'))
             ->unique()
             ->values()
             ->all();

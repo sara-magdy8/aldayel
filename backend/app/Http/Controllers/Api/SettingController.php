@@ -655,11 +655,14 @@ class SettingController extends Controller
         ]);
 
         $column = $model::listingColumn($data['listing_type']);
-        $row    = $model::where('name', $data['name'])->first();
 
-        if ($row?->$column) {
+        // The name may already sit on this side as a row of its own, separate
+        // from the other side's, so every row bearing it is checked.
+        if ($model::where('name', $data['name'])->where($column, true)->exists()) {
             return null;
         }
+
+        $row = $model::where('name', $data['name'])->first();
 
         $row
             ? $row->update([$column => true])

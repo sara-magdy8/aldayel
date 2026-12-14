@@ -3,8 +3,10 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClientController;
+use App\Http\Controllers\Api\ClientPreferenceController;
 use App\Http\Controllers\Api\PropertyController;
 use App\Http\Controllers\Api\UnitController;
+use App\Http\Controllers\Api\PropertyProspectController;
 use App\Http\Controllers\Api\PropertyRequestController;
 use App\Http\Controllers\Api\RentalContractController;
 use App\Http\Controllers\Api\SaleContractController;
@@ -41,6 +43,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('clients/stats', [ClientController::class, 'stats']);
     Route::get('clients/options', [ClientController::class, 'options']);
     Route::apiResource('clients', ClientController::class);
+    Route::get('clients/{client}/preferences', [ClientPreferenceController::class, 'show']);
+    Route::put('clients/{client}/preferences', [ClientPreferenceController::class, 'update']);
 
     // Properties — next-code/options must precede the resource routes so they
     // are not swallowed by GET properties/{property}.
@@ -73,6 +77,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('properties/{property}/soums', [SoumController::class, 'store']);
     Route::put('soums/{soum}',                 [SoumController::class, 'update']);
     Route::delete('soums/{soum}',              [SoumController::class, 'destroy']);
+
+    // العملاء المحتملون — added by hand, plus suggestions on sale properties.
+    Route::get('properties/{property}/prospects',  [PropertyProspectController::class, 'index']);
+    Route::post('properties/{property}/prospects', [PropertyProspectController::class, 'store']);
+    Route::delete('prospects/{prospect}',          [PropertyProspectController::class, 'destroy']);
 
     // Requests
     Route::get('requests/{propertyRequest}/matching-properties', [PropertyRequestController::class, 'matchingProperties']);

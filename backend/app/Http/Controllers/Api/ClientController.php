@@ -21,18 +21,42 @@ class ClientController extends Controller
     }
 
     /**
-     * Representative data belongs to companies only — blank it out for every
+     * Activity and representative data belong to companies only — blank it out for every
      * other type so a client switched away from شركة keeps no stale values.
      */
-    private function clearRepUnlessCompany(array $data, string $type): array
+    private function clearCompanyDataUnlessCompany(array $data, string $type): array
     {
         if ($type !== Client::TYPE_COMPANY) {
+            $data['company_activity']  = null;
             $data['company_rep_name']  = null;
             $data['company_rep_phone'] = null;
         }
 
         return $data;
     }
+
+    /** Only active users can be picked; on edit the current one stays valid even if since deactivated. */
+    private function responsibleUserRule(?Client $client = null): array
+    {
+        $currentId = $client?->responsible_user_id;
+
+        return ['nullable', 'integer', Rule::exists('users', 'id')->where(function ($q) use ($currentId) {
+            $q->where(function ($q) use ($currentId) {
+                $q->where('is_active', 1);
+                if ($currentId) $q->orWhere('id', $currentId);
+            });
+        })];
+    }
+
+    private const MESSAGES = [
+        'responsible_user_id.exists' => 'الموظف المسؤول المختار غير موجود أو غير نشط.',
+    ];
+
+    /**
+     * الموظف المسؤول is added to payloads as a bare name (responsible_user_name):
+     * loading the relation would expose the user's email and role alongside it.
+     */
+    private const RESPONSIBLE_NAME = 'responsibleUser as responsible_user_name';
 
     public function index(Request $request)
     {
@@ -41,7 +65,8 @@ class ClientController extends Controller
         // مستأجر from renting on a rental contract. withExists keeps it to three
         // subqueries on the page rather than a lookup per row, and the flags are
         // independent — a client can hold none of them, or all three.
-        $query = Client::withExists(['ownedProperties', 'rentalContracts', 'saleContracts']);
+        $query = Client::withExists(['ownedProperties', 'rentalContracts', 'saleContracts'])
+            ->withAggregate(self::RESPONSIBLE_NAME, 'name');
 
         if ($request->search) {
             $query->where(function ($q) use ($request) {
@@ -51,6 +76,7 @@ class ClientController extends Controller
         }
         if ($vals = $this->mappedValues([Client::class, 'typeValue'], $request->type))     $query->whereIn('type', $vals);
         if ($vals = $this->mappedValues([Client::class, 'statusValue'], $request->status)) $query->whereIn('status', $vals);
+        $this->applyResponsibleFilter($query, $request->responsible_user_id);
         $this->applyRoleFilter($query, $request->role);
 
         // Dropdowns ask for a large page so their search results aren't cut to the
@@ -135,6 +161,23 @@ class ClientController extends Controller
         });
     }
 
+    /**
+     * الموظف المسؤول — filter by user ids, where 'none' stands for clients with
+     * no one assigned. The two combine as OR, like any other multi-select.
+     */
+    private function applyResponsibleFilter($query, $value): void
+    {
+        $terms = $this->filterTerms($value);
+        if ($terms->isEmpty()) {
+            return;
+        }
+
+        $query->where(function ($q) use ($terms) {
+            $q->whereIn('responsible_user_id', $terms->filter(fn ($v) => is_numeric($v))->all());
+            if ($terms->contains('none')) $q->orWhereNull('responsible_user_id');
+        });
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -142,20 +185,22 @@ class ClientController extends Controller
             'phone'              => 'required|string|max:20',
             'email'              => 'nullable|email|unique:clients,email',
             'type'               => ['required', Rule::in(Client::TYPES)],
+            'company_activity'   => 'nullable|string|max:255',
             'company_rep_name'   => 'required_if:type,' . Client::TYPE_COMPANY . '|nullable|string|max:255',
             'company_rep_phone'  => 'required_if:type,' . Client::TYPE_COMPANY . '|nullable|string|max:20',
+            'responsible_user_id' => $this->responsibleUserRule(),
             'notes'              => 'nullable|string',
             'status'             => 'sometimes|in:نشط,غير نشط',
-        ]);
+        ], self::MESSAGES);
 
-        $client = Client::create($this->clearRepUnlessCompany($data, $data['type']));
-        return response()->json($client, 201);
+        $client = Client::create($this->clearCompanyDataUnlessCompany($data, $data['type']));
+        return response()->json($client->loadAggregate(self::RESPONSIBLE_NAME, 'name'), 201);
     }
 
     public function show(Client $client)
     {
         return response()->json(
-            $client->load([
+            $client->loadAggregate(self::RESPONSIBLE_NAME, 'name')->load([
                 'ownedProperties', 'requests.broker', 'rentalContracts', 'saleContracts',
                 // Nested lookups feed the collection_type / beneficiary / payment_method accessors.
                 'collections.property',
@@ -184,14 +229,16 @@ class ClientController extends Controller
             'phone'             => 'sometimes|string|max:20',
             'email'             => 'nullable|email|unique:clients,email,' . $client->id,
             'type'              => ['sometimes', Rule::in(Client::TYPES)],
+            'company_activity'  => 'nullable|string|max:255',
             'company_rep_name'  => $repRule('company_rep_name') . '|string|max:255',
             'company_rep_phone' => $repRule('company_rep_phone') . '|string|max:20',
+            'responsible_user_id' => $this->responsibleUserRule($client),
             'notes'             => 'nullable|string',
             'status'            => 'sometimes|in:نشط,غير نشط',
-        ]);
+        ], self::MESSAGES);
 
-        $client->update($this->clearRepUnlessCompany($data, $type));
-        return response()->json($client);
+        $client->update($this->clearCompanyDataUnlessCompany($data, $type));
+        return response()->json($client->loadAggregate(self::RESPONSIBLE_NAME, 'name'));
     }
 
     public function destroy(Client $client)
@@ -204,7 +251,8 @@ class ClientController extends Controller
             $client->rentalContracts()->exists() ||
             $client->saleContracts()->exists() ||
             $client->collections()->exists() ||
-            $client->soums()->exists()
+            $client->soums()->exists() ||
+            $client->brokeredSoums()->exists()
         ) {
             return response()->json([
                 'message' => 'لا يمكن حذف عميل مرتبط بعقار أو طلب أو عقد أو تحصيل أو سوم.'

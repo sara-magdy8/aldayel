@@ -139,8 +139,14 @@ export interface Client {
   type: ClientType;
   /** اسم ممثل الشركة — required when `type` is 'شركة', unused otherwise. */
   company_rep_name?: string;
+  /** نشاط الشركة — optional, companies only. */
+  company_activity?: string;
   /** رقم هاتف ممثل الشركة — required when `type` is 'شركة', unused otherwise. */
   company_rep_phone?: string;
+  /** الموظف المسؤول — optional system user looking after the client; null clears it. */
+  responsible_user_id?: string | null;
+  /** The responsible user's name. Read-only. */
+  responsible_user_name?: string | null;
   notes?: string;
   status: 'نشط' | 'غير نشط';
   /** الصفة — true when the client owns any property, i.e. is its owner_id (مالك). Read-only. */

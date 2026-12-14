@@ -5,6 +5,7 @@ namespace App\Observers;
 use App\Models\Collection;
 use App\Models\Property;
 use App\Models\PropertyAttachment;
+use App\Models\PropertyProspect;
 use App\Models\RentalContract;
 use App\Models\SaleContract;
 use App\Models\Soum;
@@ -31,7 +32,8 @@ class PropertyLogObserver
             $model instanceof Collection => $this->log($model, 'collection_created',
                 "إضافة تحصيل رقم {$model->collection_number} بمبلغ " . PropertyLogger::money($model->amount)),
             $model instanceof Soum => $this->log($model, 'soum_created',
-                'إضافة سوم بمبلغ ' . PropertyLogger::money($model->amount) . " من {$model->client_name}"),
+                trim('إضافة سوم بمبلغ ' . PropertyLogger::money($model->amount) . " {$model->partyLabel()}")),
+            $model instanceof PropertyProspect => $this->log($model, 'prospect_created', "إضافة عميل محتمل {$model->client?->full_name}"),
             $model instanceof PropertyAttachment => $this->log($model, 'attachment_created', "إضافة مرفق {$model->file_name}"),
             default => null,
         };
@@ -45,7 +47,7 @@ class PropertyLogObserver
             $model instanceof RentalContract => [PropertyLogger::RENTAL_CONTRACT_FIELDS, 'rental_contract_updated', "تعديل عقد إيجار رقم {$model->contract_number}"],
             $model instanceof SaleContract => [PropertyLogger::SALE_CONTRACT_FIELDS, 'sale_contract_updated', "تعديل عقد بيع رقم {$model->contract_number}"],
             $model instanceof Collection => [PropertyLogger::COLLECTION_FIELDS, 'collection_updated', "تعديل التحصيل رقم {$model->collection_number}"],
-            $model instanceof Soum => [PropertyLogger::SOUM_FIELDS, 'soum_updated', "تعديل سوم {$model->client_name}"],
+            $model instanceof Soum => [PropertyLogger::SOUM_FIELDS, 'soum_updated', trim("تعديل سوم {$model->partyLabel()}")],
             default => [null, null, null],
         };
 
@@ -80,7 +82,8 @@ class PropertyLogObserver
             $model instanceof Collection => $this->log($model, 'collection_deleted',
                 "حذف التحصيل رقم {$model->collection_number} بمبلغ " . PropertyLogger::money($model->amount)),
             $model instanceof Soum => $this->log($model, 'soum_deleted',
-                'حذف سوم بمبلغ ' . PropertyLogger::money($model->amount) . " من {$model->client_name}"),
+                trim('حذف سوم بمبلغ ' . PropertyLogger::money($model->amount) . " {$model->partyLabel()}")),
+            $model instanceof PropertyProspect => $this->log($model, 'prospect_deleted', "حذف عميل محتمل {$model->client?->full_name}"),
             $model instanceof PropertyAttachment => $this->log($model, 'attachment_deleted', "حذف مرفق {$model->file_name}"),
             default => null,
         };

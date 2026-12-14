@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Eye, Pencil, Trash2, Users, Building2, User, Handshake, UserCog, Loader2 } from 'lucide-react';
+import { Plus, Eye, Pencil, Trash2, Users, Building2, User, Handshake, UserCog, Loader2, Heart } from 'lucide-react';
 import DataTablePagination, { DEFAULT_PER_PAGE } from '@/components/DataTablePagination';
 import ResetFiltersButton from '@/components/ResetFiltersButton';
 import { Button } from '@/components/ui/button';
@@ -12,10 +12,12 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { toast } from 'sonner';
 import { Client } from '@/types';
 import { CLIENT_TYPES } from '@/lib/clientTypes';
-import { clientsService, ClientStats, ClientWithRelations } from '@/services/clients';
+import { clientsService, NO_RESPONSIBLE_USER, ClientStats, ClientWithRelations } from '@/services/clients';
+import { AssignableUser, settingsService } from '@/services/settings';
 import { ApiError } from '@/services/api';
 import ClientFormDialog from '@/components/ClientFormDialog';
 import ClientViewDrawer from '@/components/ClientViewDrawer';
+import ClientPreferencesDialog from '@/components/ClientPreferencesDialog';
 import { Label } from '@/components/ui/label';
 
 const clientStatusColors: Record<string, string> = {
@@ -76,12 +78,15 @@ const ClientsPage = () => {
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [roleFilter, setRoleFilter] = useState<string[]>([]);
+  const [responsibleFilter, setResponsibleFilter] = useState<string[]>([]);
+  const [users, setUsers] = useState<AssignableUser[]>([]);
 
   // ── Dialogs / drawers ───────────────────────────────────────────────────
   const [formOpen, setFormOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [viewClient, setViewClient] = useState<Client | null>(null);
   const [viewDetails, setViewDetails] = useState<ClientWithRelations | null>(null);
+  const [preferencesClient, setPreferencesClient] = useState<Client | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   // ── Loading flags ───────────────────────────────────────────────────────
@@ -97,7 +102,7 @@ const ClientsPage = () => {
   }, [search]);
 
   // ── Reset page when filters change ──────────────────────────────────────
-  useEffect(() => { setPage(1); }, [typeFilter, statusFilter, roleFilter]);
+  useEffect(() => { setPage(1); }, [typeFilter, statusFilter, roleFilter, responsibleFilter]);
 
   // Changing the page size restarts from page 1 — batched with the size change
   // itself so the list refetches once, not twice.
@@ -107,13 +112,14 @@ const ClientsPage = () => {
   };
 
   // ── Filter reset ────────────────────────────────────────────────────────
-  const hasActiveFilters = search !== '' || typeFilter.length > 0 || statusFilter.length > 0 || roleFilter.length > 0;
+  const hasActiveFilters = search !== '' || typeFilter.length > 0 || statusFilter.length > 0 || roleFilter.length > 0 || responsibleFilter.length > 0;
 
   const resetFilters = () => {
     setSearch('');
     setTypeFilter([]);
     setStatusFilter([]);
     setRoleFilter([]);
+    setResponsibleFilter([]);
   };
 
   // ── Fetch paginated clients ──────────────────────────────────────────────
@@ -125,6 +131,7 @@ const ClientsPage = () => {
         type: typeFilter,
         status: statusFilter,
         role: roleFilter,
+        responsible_user_id: responsibleFilter,
         page,
         per_page: perPage,
       });
@@ -136,9 +143,24 @@ const ClientsPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, typeFilter, statusFilter, roleFilter, page, perPage]);
+  }, [debouncedSearch, typeFilter, statusFilter, roleFilter, responsibleFilter, page, perPage]);
 
   useEffect(() => { fetchClients(); }, [fetchClients]);
+
+  // ── Users for the الموظف المسؤول filter ──────────────────────────────────
+  useEffect(() => {
+    settingsService.listAssignableUsers().then(setUsers)
+      .catch(() => toast.error('تعذّر تحميل قائمة الموظفين'));
+  }, []);
+
+  // Deactivated users stay listed: clients may still be assigned to them. The
+  // select matches on labels, so users sharing a name are told apart by id.
+  const responsibleOptions = [{ value: NO_RESPONSIBLE_USER, label: 'بدون موظف مسؤول' }, ...users.map(u => ({
+    value: String(u.id),
+    label: u.name
+      + (users.some(x => x.id !== u.id && x.name === u.name) ? ` #${u.id}` : '')
+      + (u.is_active ? '' : ' (غير نشط)'),
+  }))];
 
   // ── Fetch stats (non-critical) ───────────────────────────────────────────
   const refreshStats = useCallback(() => {
@@ -168,8 +190,10 @@ const ClientsPage = () => {
           phone: formData.phone,
           email: formData.email,
           type: formData.type,
+          company_activity: formData.company_activity,
           company_rep_name: formData.company_rep_name,
           company_rep_phone: formData.company_rep_phone,
+          responsible_user_id: formData.responsible_user_id,
           notes: formData.notes,
           status: formData.status,
         });
@@ -181,8 +205,10 @@ const ClientsPage = () => {
           phone: formData.phone,
           email: formData.email,
           type: formData.type,
+          company_activity: formData.company_activity,
           company_rep_name: formData.company_rep_name,
           company_rep_phone: formData.company_rep_phone,
+          responsible_user_id: formData.responsible_user_id,
           notes: formData.notes,
           status: formData.status,
         });
@@ -312,6 +338,17 @@ const ClientsPage = () => {
             options={CLIENT_ROLES}
           />
         </div>
+        <div className="w-full md:w-44 space-y-1.5">
+          <Label>الموظف المسؤول</Label>
+          <MultiSearchableSelect
+            className="w-full md:w-44"
+            placeholder="الموظف المسؤول"
+            searchPlaceholder="ابحث باسم الموظف..."
+            value={responsibleFilter}
+            onValueChange={setResponsibleFilter}
+            options={responsibleOptions}
+          />
+        </div>
         <div className="w-full md:w-36 space-y-1.5">
           <Label htmlFor="role-filter">الحالة</Label>
           <MultiSearchableSelect
@@ -334,10 +371,12 @@ const ClientsPage = () => {
               <TableHead>الاسم الكامل</TableHead>
               <TableHead>رقم الهاتف</TableHead>
               <TableHead>البريد الإلكتروني</TableHead>
+              <TableHead>نشاط الشركة</TableHead>
               <TableHead>اسم ممثل الشركة</TableHead>
               <TableHead>رقم هاتف الممثل</TableHead>
               <TableHead>النوع</TableHead>
               <TableHead>الصفة</TableHead>
+              <TableHead>الموظف المسؤول</TableHead>
               <TableHead>الحالة</TableHead>
               <TableHead>تاريخ الإضافة</TableHead>
               <TableHead>الإجراءات</TableHead>
@@ -346,13 +385,13 @@ const ClientsPage = () => {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={11} className="text-center py-8">
+                <TableCell colSpan={13} className="text-center py-8">
                   <Loader2 className="inline animate-spin text-muted-foreground" size={24} />
                 </TableCell>
               </TableRow>
             ) : clients.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={13} className="text-center py-8 text-muted-foreground">
                   لا يوجد عملاء
                 </TableCell>
               </TableRow>
@@ -363,6 +402,7 @@ const ClientsPage = () => {
                   <TableCell className="font-medium">{c.full_name}</TableCell>
                   <TableCell>{c.phone}</TableCell>
                   <TableCell>{c.email || '-'}</TableCell>
+                  <TableCell>{c.company_activity || '-'}</TableCell>
                   <TableCell>{c.company_rep_name || '-'}</TableCell>
                   <TableCell>{c.company_rep_phone || '-'}</TableCell>
                   <TableCell>
@@ -377,6 +417,7 @@ const ClientsPage = () => {
                       </div>
                     )}
                   </TableCell>
+                  <TableCell>{c.responsible_user_name || '-'}</TableCell>
                   <TableCell>
                     <Badge variant="secondary" className={clientStatusColors[c.status]}>{c.status}</Badge>
                   </TableCell>
@@ -388,6 +429,9 @@ const ClientsPage = () => {
                       </Button>
                       <Button variant="ghost" size="icon" onClick={() => { setEditingClient(c); setFormOpen(true); }} title="تعديل">
                         <Pencil size={16} />
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => setPreferencesClient(c)} title="المفضلات" aria-label="المفضلات">
+                        <Heart size={16} />
                       </Button>
                       <Button
                         variant="ghost"
@@ -433,6 +477,8 @@ const ClientsPage = () => {
         preloadedRequests={viewDetails?.requests}
         preloadedCollections={viewDetails?.collections}
       />
+
+      <ClientPreferencesDialog client={preferencesClient} onClose={() => setPreferencesClient(null)} />
 
       <AlertDialog open={!!deleteId} onOpenChange={o => !o && setDeleteId(null)}>
         <AlertDialogContent>
