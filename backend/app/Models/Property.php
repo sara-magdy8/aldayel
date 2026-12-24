@@ -21,7 +21,7 @@ class Property extends Model
         'broker_id', 'manager_id',
         'forsale_link', 'instagram_link', 'whatsapp_link', 'marketing_status', 'show_soum_in_pdf',
         'commission', 'notes', 'status', 'property_status_id',
-        'rent_amount', 'price', 'conditions', 'grace_period',
+        'rent_amount', 'price', 'income_amount', 'conditions', 'grace_period',
         // المستأجر is a client now; `tenant_name` is an appended accessor.
         'tenant_id', 'tenant_start', 'tenant_end', 'sale_date', 'has_contract',
         'public_link_token', 'public_link_enabled',

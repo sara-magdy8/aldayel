@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2, Plus, Trash2, Users } from 'lucide-react';
+import { Loader2, MessageCircle, Plus, Trash2, Users } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { AsyncSearchableSelect } from '@/components/ui/async-searchable-select';
+import { AsyncMultiSelect } from '@/components/ui/async-multi-select';
 import { toast } from 'sonner';
 import { formatDateTime } from '@/lib/utils';
 import { Property } from '@/types';
@@ -14,6 +14,8 @@ import { ApiError } from '@/services/api';
 import { ClientOption, clientsService } from '@/services/clients';
 import { Prospect, prospectsService } from '@/services/prospects';
 import QuickAddClientDialog from './QuickAddClientDialog';
+import { formatPhone, telHref } from '@/lib/phone';
+import { propertyWhatsAppHref } from '@/lib/propertyShare';
 
 interface PropertyProspectsDialogProps {
   /** The property whose prospects are shown; null keeps the dialog closed. */
@@ -21,10 +23,8 @@ interface PropertyProspectsDialogProps {
   onClose: () => void;
 }
 
-const clientLabel = (c: ClientOption) => (c.phone ? `${c.full_name} — ${c.phone}` : c.full_name);
-
-const fetchActiveClients = (search: string) =>
-  clientsService.options({ search: search || undefined, status: ['نشط'] });
+/** The options endpoint's ceiling, so "تحديد الكل" covers every client rather than the default 50. */
+const CLIENTS_LIMIT = 500;
 
 /**
  * العملاء المحتملون — clients added by hand and, on عقارات البيع only, those whose
@@ -34,7 +34,7 @@ const PropertyProspectsDialog: React.FC<PropertyProspectsDialogProps> = ({ prope
   const [prospects, setProspects] = useState<Prospect[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
-  const [picked, setPicked] = useState<ClientOption | null>(null);
+  const [picked, setPicked] = useState<ClientOption[]>([]);
   const [adding, setAdding] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Prospect | null>(null);
@@ -61,18 +61,19 @@ const PropertyProspectsDialog: React.FC<PropertyProspectsDialogProps> = ({ prope
 
   useEffect(() => {
     setProspects([]);
-    setPicked(null);
+    setPicked([]);
     if (propertyId) load(propertyId);
     else latestLoad.current++;
   }, [propertyId]);
 
   const handleAdd = async () => {
-    if (!propertyId || !picked) return;
+    if (!propertyId || picked.length === 0) return;
     setAdding(true);
     try {
-      await prospectsService.add(propertyId, picked.id);
-      toast.success('تمت إضافة العميل المحتمل');
-      setPicked(null);
+      const { added, skipped } = await prospectsService.add(propertyId, picked.map(c => c.id));
+      if (added > 0) toast.success(added === 1 ? 'تمت إضافة العميل المحتمل' : `تمت إضافة العملاء المحتملين (${added})`);
+      if (skipped > 0) toast.info(`عملاء مضافون مسبقًا تم تخطيهم (${skipped})`);
+      setPicked([]);
       await load(propertyId);
     } catch (e) {
       toast.error((e as ApiError)?.message ?? 'فشل إضافة العميل المحتمل');
@@ -105,23 +106,37 @@ const PropertyProspectsDialog: React.FC<PropertyProspectsDialogProps> = ({ prope
           </DialogHeader>
 
           <div className="space-y-1.5 rounded-lg border bg-muted/50 p-4">
-            <Label>إضافة عميل محتمل</Label>
+            <div className="flex min-h-6 items-center justify-between">
+              <Label>إضافة عملاء محتملين</Label>
+              {picked.length > 0 && <Badge variant="secondary" className="bg-primary/10 text-primary">{picked.length} محدد</Badge>}
+            </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <div className="min-w-0 flex-1">
-                <AsyncSearchableSelect
-                  value={picked?.id ?? ''}
-                  onSelect={c => setPicked(c)}
-                  onClear={() => setPicked(null)}
-                  fetchOptions={fetchActiveClients}
+                <AsyncMultiSelect
+                  value={picked}
+                  onValueChange={setPicked}
+                  fetchOptions={search => clientsService.options({
+                    search: search || undefined,
+                    status: ['نشط'],
+                    not_prospect_of: propertyId,
+                    limit: CLIENTS_LIMIT,
+                  })}
                   optionValue={c => c.id}
-                  optionLabel={clientLabel}
-                  selectedLabel={picked ? clientLabel(picked) : undefined}
+                  optionLabel={c => c.full_name}
+                  optionHint={c => formatPhone(c.phone)}
+                  itemNoun="عميل"
+                  disabled={adding}
                   placeholder="اختر من العملاء"
                   searchPlaceholder="ابحث بالاسم أو رقم الهاتف..."
                   emptyText="لا يوجد بيانات مطابقة"
                 />
               </div>
-              <Button onClick={handleAdd} disabled={!picked || adding}>{adding ? 'جاري الإضافة...' : 'إضافة'}</Button>
+              <Button onClick={handleAdd} disabled={picked.length === 0 || adding}>
+                {adding ? 'جاري الإضافة...' : 'إضافة'}
+                {!adding && picked.length > 0 && (
+                  <span className="ms-2 rounded-full bg-primary-foreground/20 px-2 text-xs leading-5">{picked.length}</span>
+                )}
+              </Button>
             </div>
             <Button variant="link" size="sm" className="p-0 h-auto text-primary" onClick={() => setQuickAddOpen(true)}>
               <Plus size={14} className="ml-1" />
@@ -163,7 +178,20 @@ const PropertyProspectsDialog: React.FC<PropertyProspectsDialogProps> = ({ prope
                       <TableCell className="font-medium">{p.client_name}</TableCell>
                       <TableCell dir="ltr" className="text-right">
                         {p.client_phone
-                          ? <a href={`tel:${p.client_phone}`} className="text-primary hover:underline">{p.client_phone}</a>
+                          ? (
+                            <a
+                              // `property` is already null on the render that closes the dialog, while the rows are still here.
+                              href={(property && propertyWhatsAppHref(p.client_phone, property, p.client_name)) ?? telHref(p.client_phone)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="إرسال العقار عبر واتساب"
+                              className="inline-flex items-center gap-1.5 text-primary hover:underline"
+                              dir="ltr"
+                            >
+                              <MessageCircle size={14} />
+                              {formatPhone(p.client_phone)}
+                            </a>
+                          )
                           : '-'}
                       </TableCell>
                       {hasSuggestions && (
@@ -204,7 +232,7 @@ const PropertyProspectsDialog: React.FC<PropertyProspectsDialogProps> = ({ prope
         </DialogContent>
       </Dialog>
 
-      <QuickAddClientDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} onClientAdded={setPicked} />
+      <QuickAddClientDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} onClientAdded={c => setPicked(prev => [...prev, c])} />
 
       <AlertDialog open={!!deleteTarget} onOpenChange={open => !open && setDeleteTarget(null)}>
         <AlertDialogContent dir="rtl">

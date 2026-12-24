@@ -1,6 +1,7 @@
 import { RentalContract, SaleContract } from '@/types';
 import { renderHtmlToPdf, esc } from './pdfHtml';
 import { settingsService } from '@/services/settings';
+import { formatPhone } from '@/lib/phone';
 
 /** Office name + inline (base64) logo from settings, with safe fallbacks. */
 const loadBranding = async (): Promise<{ officeName: string; officeLogo: string | null }> => {
@@ -85,7 +86,7 @@ export const exportRentalContractPDF = async (contract: RentalContract): Promise
       ],
       [
         { label: 'المستأجر', value: contract.tenant_name },
-        { label: 'الهاتف', value: contract.tenant_phone },
+        { label: 'الهاتف', value: formatPhone(contract.tenant_phone) },
       ],
       [
         { label: 'تاريخ البدء', value: contract.start_date },
@@ -118,7 +119,7 @@ export const exportSaleContractPDF = async (contract: SaleContract): Promise<voi
       ],
       [
         { label: 'المشتري', value: contract.buyer_name },
-        { label: 'الهاتف', value: contract.buyer_phone },
+        { label: 'الهاتف', value: formatPhone(contract.buyer_phone) },
       ],
       [
         { label: 'تاريخ العقد', value: contract.contract_date },

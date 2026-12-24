@@ -8,6 +8,7 @@ import { apiClient } from './api';
 export interface PublicView {
   type: 'property' | 'unit';
   name?: string;          // property
+  property_code?: string | null; // كود العقار — a unit sends its parent property's
   unit_number?: string;   // unit
   unit_type?: string;     // unit
   property_type?: string; // property
@@ -23,6 +24,7 @@ export interface PublicView {
   description?: string | null;
   price?: number | null;
   soum?: number | null;   // sale property only — latest bid, when show_soum_in_pdf is on
+  income_amount?: number | null; // sale property only — مبلغ الإيراد, gated by public_show_price
   address?: string | null;
   location_link?: string | null;
   /**

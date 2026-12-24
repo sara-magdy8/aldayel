@@ -20,6 +20,7 @@ import MatchCriteriaFields, { DEFAULT_MATCH_OPTIONS } from '@/components/MatchCr
 import RequestFormDialog from '@/components/RequestFormDialog';
 import RequestViewDrawer from '@/components/RequestViewDrawer';
 import { Label } from '@/components/ui/label';
+import { formatPhone } from '@/lib/phone';
 
 // Step for the area (المساحة) range filter, in m². Filtering uses two free-text
 // number inputs (from / to); an empty input means "unbounded" on that side.
@@ -313,7 +314,7 @@ const RequestsPage = ({ requestType }: RequestsPageProps) => {
         <p className="font-bold text-sm">{r.client_name}</p>
         <Badge variant="secondary" className={`text-xs ${requestTypeColors[r.request_type]}`}>{r.request_type}</Badge>
       </div>
-      <p className="text-xs text-muted-foreground" dir="ltr">{r.client_phone}</p>
+      <p className="text-xs text-muted-foreground" dir="ltr">{formatPhone(r.client_phone)}</p>
       <div className="flex flex-wrap gap-1">
         <Badge variant="outline" className="text-xs">{r.category}</Badge>
         {r.activity && <Badge variant="outline" className="text-xs">{r.activity}</Badge>}
@@ -518,7 +519,7 @@ const RequestsPage = ({ requestType }: RequestsPageProps) => {
                 <TableRow key={r.id}>
                   <TableCell>{(filters.page - 1) * filters.per_page + i + 1}</TableCell>
                   <TableCell className="font-medium">{r.client_name}</TableCell>
-                  <TableCell dir="ltr" className="text-left">{r.client_phone}</TableCell>
+                  <TableCell dir="ltr" className="text-left">{formatPhone(r.client_phone)}</TableCell>
                   <TableCell>
                     <Badge variant="secondary" className={requestTypeColors[r.request_type]}>{r.request_type}</Badge>
                   </TableCell>

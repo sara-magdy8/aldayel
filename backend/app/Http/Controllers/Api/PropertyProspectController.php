@@ -8,7 +8,8 @@ use App\Models\Property;
 use App\Models\PropertyProspect;
 use App\Services\ProspectMatcher;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * العملاء المحتملون of a property: those a user added by hand and, for عقارات
@@ -53,28 +54,36 @@ class PropertyProspectController extends Controller
         return response()->json($manualRows->concat($suggested->values())->values());
     }
 
-    /** POST /api/properties/{property}/prospects */
+    /**
+     * POST /api/properties/{property}/prospects — adds one or more clients.
+     * A client someone else added meanwhile is skipped, not an error, so it
+     * does not block the rest of the selection.
+     */
     public function store(Request $request, Property $property)
     {
         $data = $request->validate([
-            'client_id' => [
-                'required', 'integer',
-                Rule::exists('clients', 'id')->where('status', 1),
-                Rule::unique('property_prospects', 'client_id')->where('property_id', $property->id),
-            ],
+            'client_ids'   => ['required', 'array'],
+            'client_ids.*' => ['required', 'integer'],
         ], [
-            'client_id.required' => 'يرجى اختيار العميل.',
-            'client_id.exists'   => 'العميل المختار غير موجود أو غير نشط.',
-            'client_id.unique'   => 'تمت إضافة هذا العميل مسبقًا إلى العملاء المحتملين لهذا العقار.',
+            'client_ids.required' => 'يرجى اختيار عميل واحد على الأقل.',
         ]);
 
-        $prospect = PropertyProspect::create([
-            'property_id' => $property->id,
-            'client_id'   => $data['client_id'],
-            'created_by'  => $request->user()->id,
-        ]);
+        $ids = collect($data['client_ids'])->map(fn ($id) => (int) $id)->unique()->values();
 
-        return response()->json(['id' => $prospect->id], 201);
+        // One query for the whole selection rather than an exists rule per id.
+        if (Client::whereKey($ids)->where('status', 1)->count() !== $ids->count()) {
+            throw ValidationException::withMessages([
+                'client_ids' => 'بعض العملاء المختارين غير موجودين أو غير نشطين.',
+            ]);
+        }
+
+        // Created one by one so each addition reaches سجل العقار (PropertyLogObserver).
+        $added = DB::transaction(fn () => $ids->filter(fn ($id) => PropertyProspect::firstOrCreate(
+            ['property_id' => $property->id, 'client_id' => $id],
+            ['created_by' => $request->user()->id],
+        )->wasRecentlyCreated)->count());
+
+        return response()->json(['added' => $added, 'skipped' => $ids->count() - $added], 201);
     }
 
     /** DELETE /api/prospects/{prospect} — removes the manual entry only; a suggestion still shows. */

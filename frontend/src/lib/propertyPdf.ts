@@ -4,6 +4,7 @@ import { Property } from '@/types';
 import { settingsService } from '@/services/settings';
 import { propertiesService, PropertyViewData } from '@/services/properties';
 import { Soum, soumsService } from '@/services/soums';
+import { formatPhone, telHref } from '@/lib/phone';
 import QRCode from 'qrcode';
 
 /**
@@ -44,13 +45,24 @@ function row(label: string, value?: string | number | null): string {
   return `<tr><td class="lbl">${esc(label)}</td><td class="val">${esc(value)}</td></tr>`;
 }
 
-/** A label row with one value per line — skipped when the list is empty. */
-function listRow(label: string, values: string[] | undefined, dir: 'ltr' | 'rtl' = 'rtl'): string {
-  const items = (values ?? []).filter(v => v !== '');
+/** lucide "Phone" (same icon as the public page) as an <img> source, which html2canvas draws reliably. */
+const PHONE_ICON = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+)}`;
+
+/**
+ * رقم التواصل — one phone per line with an icon, tappable to call, matching the
+ * public page. Skipped when the list is empty.
+ */
+function phonesRow(phones: string[] | undefined): string {
+  const items = (phones ?? []).filter(p => p !== '');
   if (!items.length) return '';
-  return `<tr><td class="lbl">${esc(label)}</td><td class="val"><div class="lines">${items
-    .map(v => `<div dir="${dir}">${esc(v)}</div>`)
-    .join('')}</div></td></tr>`;
+  const lines = items.map(phone => {
+    const href = telHref(phone);
+    const link = href ? ` data-pdf-link="${esc(href)}"` : '';
+    return `<div class="phone"${link}><img src="${PHONE_ICON}" alt="" /><span dir="ltr">${esc(formatPhone(phone) || phone)}</span></div>`;
+  });
+  return `<tr><td class="lbl">${items.length > 1 ? 'أرقام التواصل' : 'رقم التواصل'}</td><td class="val"><div class="lines">${lines.join('')}</div></td></tr>`;
 }
 
 /**
@@ -82,15 +94,24 @@ function buildHtml(view: PropertyViewData, options: PropertyPdfOptions): string 
   // `price` arrives already resolved by the backend presenter (rent for rentals).
   // A zero price means "open to bids", so the row is hidden.
   const isZeroPrice = view.price != null && Number(view.price) === 0;
-  const priceRow = row(
-    isRental ? 'مبلغ الإيجار' : 'السعر',
-    view.price != null && !isZeroPrice ? `${view.price.toLocaleString()} د.ك` : undefined,
-  );
-
+  const hasPrice = view.price != null && !isZeroPrice;
   const lastSoum = isRental ? undefined : lastSoumAmount(options.soums ?? []);
-  // With no price (unset or zero), the last bid stands in for it.
-  const soumLabel = view.price == null || isZeroPrice ? 'السعر على السوم' : 'السوم';
-  const soumRow = row(soumLabel, lastSoum != null ? `${Number(lastSoum).toLocaleString()} د.ك` : undefined);
+
+  // Sale pricing rules:
+  //  - price > 0            → the price only, with or without bids;
+  //  - price 0 + a bid      → "السعر على السوم" with the bid amount;
+  //  - price 0 + no bid     → "السعر: على السوم".
+  let priceRow = '';
+  let soumRow = '';
+  if (isRental) {
+    priceRow = row('مبلغ الإيجار', hasPrice ? `${view.price!.toLocaleString()} د.ك` : undefined);
+  } else if (hasPrice) {
+    priceRow = row('السعر', `${view.price!.toLocaleString()} د.ك`);
+  } else if (lastSoum != null) {
+    soumRow = row('السعر على السوم', `${Number(lastSoum).toLocaleString()} د.ك`);
+  } else {
+    priceRow = row('السعر', 'على السوم');
+  }
 
   const imagesHtml = images.length
     ? `<div class="section"><h2>الصور</h2><div class="imgs">${images.map(src => `<img src="${src}" />`).join('')}</div></div>`
@@ -113,6 +134,7 @@ function buildHtml(view: PropertyViewData, options: PropertyPdfOptions): string 
   <div class="section">
     <h2>البيانات الأساسية</h2>
     <table>
+      ${row('كود العقار', view.property_code)}
       ${row('نوع العرض', view.listing_type)}
       ${row('نوع العقار', view.property_type)}
       ${row('التصنيف', view.category)}
@@ -122,8 +144,9 @@ function buildHtml(view: PropertyViewData, options: PropertyPdfOptions): string 
       ${row('المساحة', view.area != null ? `${view.area} م²` : undefined)}
       ${priceRow}
       ${soumRow}
+      ${!isRental ? row('مبلغ الإيراد', view.income_amount != null ? `${view.income_amount.toLocaleString()} د.ك` : undefined) : ''}
       ${isRental ? row('فترة السماح', view.grace_period) : ''}
-      ${listRow(view.contacts?.length > 1 ? 'أرقام التواصل' : 'رقم التواصل', view.contacts, 'ltr')}
+      ${phonesRow(view.contacts)}
       ${linkRow('رابط الموقع', view.location_link, 'انقر هنا للوصول لرابط الموقع', options.locationQr)}
     </table>
   </div>
@@ -147,6 +170,9 @@ function lastSoumAmount(soums: Soum[]): number | undefined {
 
 const STYLES = `
   * { box-sizing: border-box; }
+  /* html2canvas measures the text baseline with a 1px inline GIF appended to <body>. Tailwind makes
+     every img display:block, which breaks that and draws all text a few pixels too low. */
+  body > div > img[src^="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP"] { display: inline !important; }
   #pdf-root {
     font-family: "Segoe UI", Tahoma, "Traditional Arabic", Arial, sans-serif;
     color: #1f2937; line-height: 1.6; width: 794px; padding: 40px; background: #fff;
@@ -170,9 +196,10 @@ const STYLES = `
   #pdf-root td { padding: 7px 4px; vertical-align: top; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
   #pdf-root td.lbl { color: #6b7280; width: 38%; }
   #pdf-root td.val { font-weight: 600; }
-  /* Each line keeps its own direction (phones are LTR) but sits where the other values do: on the right. */
+  /* Phones read LTR but each line sits where the other values do: on the right, icon first. */
   #pdf-root td.val .lines { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-  #pdf-root td.val .lines div { text-align: right; }
+  #pdf-root .phone { display: flex; align-items: center; gap: 8px; }
+  #pdf-root .phone img { width: 14px; height: 14px; }
   #pdf-root td.val.link { color: #0f766e; word-break: break-all; font-weight: 500; text-decoration: underline; }
   #pdf-root td.val.link .qr { display: block; width: 110px; height: 110px; margin-top: 8px; }
   #pdf-root .desc { font-size: 14px; white-space: pre-wrap; }
@@ -255,7 +282,7 @@ interface LinkBox {
   h: number;
 }
 
-/** Measure every `[data-pdf-link]` span while the node is still in the document. */
+/** Measure every `[data-pdf-link]` element while the node is still in the document. */
 function collectLinkBoxes(root: HTMLElement): LinkBox[] {
   const rootRect = root.getBoundingClientRect();
   return Array.from(root.querySelectorAll<HTMLElement>('[data-pdf-link]')).map(el => {

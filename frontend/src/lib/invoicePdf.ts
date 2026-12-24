@@ -1,6 +1,7 @@
 import { Collection } from '@/types';
 import { renderHtmlToPdf, esc } from './pdfHtml';
 import { settingsService } from '@/services/settings';
+import { formatPhone } from '@/lib/phone';
 
 export const exportInvoicePDF = async (collection: Collection): Promise<void> => {
   // Office branding (name + logo) from the settings table. Optional — fall back
@@ -97,7 +98,7 @@ export const exportInvoicePDF = async (collection: Collection): Promise<void> =>
 
       <div class="info-box">
         <div class="info-line">اسم العميل: ${esc(collection.client_name)}</div>
-        <div class="info-line">رقم الهاتف: ${esc(collection.client_phone)}</div>
+        <div class="info-line">رقم الهاتف: ${esc(formatPhone(collection.client_phone))}</div>
         ${propertyLine}
       </div>
 

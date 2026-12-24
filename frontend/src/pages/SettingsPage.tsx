@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -784,7 +785,7 @@ const SettingsPage = () => {
             </div>
             <div className="space-y-2">
               <Label>رقم الهاتف</Label>
-              <Input value={officePhone} onChange={e => setOfficePhone(e.target.value)} dir="ltr" placeholder="965-XXXX-XXXX" />
+              <PhoneInput value={officePhone} onChange={setOfficePhone} />
             </div>
             <div className="space-y-2">
               <Label>البريد الإلكتروني</Label>
@@ -900,15 +901,11 @@ const SettingsPage = () => {
           </AlertDialogHeader>
           <div className="space-y-2">
             <Label htmlFor="prompt-phone">رقم الهاتف</Label>
-            <Input
+            <PhoneInput
               id="prompt-phone"
-              type="tel"
-              dir="ltr"
-              className="text-left"
               value={phoneDraft}
-              onChange={e => setPhoneDraft(e.target.value)}
+              onChange={setPhoneDraft}
               onKeyDown={e => e.key === 'Enter' && savePhoneAndSelect()}
-              maxLength={30}
               autoFocus
             />
           </div>
@@ -995,7 +992,8 @@ const SettingsPage = () => {
 
       {/* Section 5: Activities */}
       {/* النشاط — one list per listing type, as with the categories above */}
-      {LOOKUP_SCOPES.map(scope => (
+      {/* بطاقة "حالة الاشغال عقارات البيع" مخفية من الواجهة؛ البيانات محفوظة في قاعدة البيانات */}
+      {LOOKUP_SCOPES.filter(scope => scope === 'إيجار').map(scope => (
         <LookupListCard
           key={`acts-${scope}`}
           title={scope === 'إيجار' ? 'نشاط عقارات الايجار' : 'حالة الاشغال عقارات البيع'}

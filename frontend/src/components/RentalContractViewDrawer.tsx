@@ -8,6 +8,7 @@ import { FileText } from 'lucide-react';
 import { RentalContract, RentalDocumentType } from '@/types';
 import { RENTAL_DOCUMENT_SLOTS } from '@/services/rentalContracts';
 import { exportRentalContractPDF } from '@/lib/contractPdf';
+import { formatPhone } from '@/lib/phone';
 
 const statusColors: Record<string, string> = {
   'مسودة': 'bg-amber-100 text-amber-800',
@@ -58,7 +59,7 @@ const RentalContractViewDrawer: React.FC<Props> = ({ contract, onClose }) => {
           <Separator className="my-4" />
           <h4 className="font-bold text-sm mb-2 text-primary">بيانات المستأجر</h4>
           <InfoRow label="الاسم" value={contract.tenant_name} />
-          <InfoRow label="الهاتف" value={contract.tenant_phone} />
+          <InfoRow label="الهاتف" value={formatPhone(contract.tenant_phone)} />
 
           <Separator className="my-4" />
           <h4 className="font-bold text-sm mb-2 text-primary">بيانات العقد</h4>

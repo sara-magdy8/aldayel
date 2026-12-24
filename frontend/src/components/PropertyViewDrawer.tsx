@@ -8,12 +8,13 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
-import { Copy, MapPin, FileText, Loader2 } from 'lucide-react';
+import { Copy, MapPin, FileText, Loader2, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Property } from '@/types';
 import { propertiesService, PropertyAttachmentDto } from '@/services/properties';
 import { mockUnits } from '@/data/mockProperties';
 import { formatDateTime } from '@/lib/utils';
+import { formatPhone, whatsAppHref } from '@/lib/phone';
 
 const isImage = (mime: string) => mime.startsWith('image/');
 
@@ -37,12 +38,14 @@ interface PropertyViewDrawerProps {
   onUpdate: (property: Property) => void;
 }
 
-const InfoRow = ({ label, value }: { label: string; value?: string | number | null }) => {
+const InfoRow = ({ label, value, href }: { label: string; value?: string | number | null; /** Makes the value an external link (e.g. WhatsApp). */ href?: string }) => {
   if (!value && value !== 0) return null;
   return (
     <div className="flex justify-between py-2">
       <span className="text-muted-foreground text-sm">{label}</span>
-      <span className="text-sm font-medium">{value}</span>
+      {href
+        ? <a href={href} target="_blank" rel="noopener noreferrer" title="فتح واتساب" dir="ltr" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"><MessageCircle size={14} />{value}</a>
+        : <span className="text-sm font-medium">{value}</span>}
     </div>
   );
 };
@@ -124,15 +127,16 @@ const PropertyViewDrawer: React.FC<PropertyViewDrawerProps> = ({ property, onClo
             <InfoRow label="المساحة" value={property.area ? `${property.area} م²` : undefined} />
             {isRental && <InfoRow label="مبلغ الإيجار" value={property.rent_amount ? `${property.rent_amount} د.ك` : undefined} />}
             {!isRental && <InfoRow label="السعر" value={property.price ? `${property.price.toLocaleString()} د.ك` : undefined} />}
+            {!isRental && property.income_amount != null && <InfoRow label="مبلغ الإيراد" value={`${property.income_amount.toLocaleString()} د.ك`} />}
             <InfoRow label="المواصفات" value={property.description} />
             <InfoRow label="الشروط" value={property.conditions} />
             {isRental && <InfoRow label="فترة السماح" value={property.grace_period} />}
             <InfoRow label="اسم الحارس" value={property.guard_name} />
-            <InfoRow label="رقم الحارس" value={property.guard_phone} />
+            <InfoRow label="رقم الحارس" value={formatPhone(property.guard_phone)} href={whatsAppHref(property.guard_phone)} />
             <InfoRow label="الوسيط" value={property.broker_name} />
-            <InfoRow label="رقم هاتف الوسيط" value={property.broker_phone_num} />
+            <InfoRow label="رقم هاتف الوسيط" value={formatPhone(property.broker_phone_num)} />
             <InfoRow label="مسؤول العقار" value={property.manager_name} />
-            <InfoRow label="رقم هاتف مسؤول العقار" value={property.manager_phone_num} />
+            <InfoRow label="رقم هاتف مسؤول العقار" value={formatPhone(property.manager_phone_num)} />
             <InfoRow label="العمولة" value={property.commission ? `${property.commission} د.ك` : undefined} />
              <InfoRow label="تاريخ الإضافة" value={formatDateTime(property.created_at)} />
             <InfoRow label="الملاحظات" value={property.notes} />

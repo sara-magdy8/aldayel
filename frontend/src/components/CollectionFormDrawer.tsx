@@ -27,6 +27,7 @@ import { unitsService } from '@/services/units';
 import { clientsService } from '@/services/clients';
 import { propertiesService, PropertyOption } from '@/services/properties';
 import QuickAddClientDialog from './QuickAddClientDialog';
+import { formatPhone } from '@/lib/phone';
 
 /**
  * A collection is raised against the person paying — never against a وسيط or a
@@ -540,7 +541,7 @@ const CollectionFormDrawer: React.FC<CollectionFormDrawerProps> = ({
                     <PopoverTrigger asChild>
                       <Button variant="outline" role="combobox" aria-expanded={clientComboOpen} className="w-full justify-between font-normal">
                         <span className={cn('truncate', !selectedClient && 'text-muted-foreground')}>
-                          {selectedClient ? `${selectedClient.full_name} — ${selectedClient.phone}` : 'اختر العميل'}
+                          {selectedClient ? `${selectedClient.full_name} — ${formatPhone(selectedClient.phone)}` : 'اختر العميل'}
                         </span>
                         <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
@@ -560,7 +561,7 @@ const CollectionFormDrawer: React.FC<CollectionFormDrawerProps> = ({
                                 {clientOptions.map(c => (
                                   <CommandItem key={c.id} value={c.id} onSelect={() => pickClient(c)}>
                                     <Check className={cn('me-2 h-4 w-4', form.client_id === c.id ? 'opacity-100' : 'opacity-0')} />
-                                    {c.full_name} — {c.phone}
+                                    {c.full_name} — {formatPhone(c.phone)}
                                   </CommandItem>
                                 ))}
                               </CommandGroup>

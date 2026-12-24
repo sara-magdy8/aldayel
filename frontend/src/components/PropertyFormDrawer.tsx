@@ -3,6 +3,7 @@ import { X, Loader2, FileText, Plus, RefreshCw } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -16,6 +17,7 @@ import { useLookups } from '@/contexts/LookupsContext';
 import { clientsService, ClientOption } from '@/services/clients';
 import { propertiesService, PropertyAttachmentDto } from '@/services/properties';
 import QuickAddClientDialog from './QuickAddClientDialog';
+import { formatPhone } from '@/lib/phone';
 
 interface PropertyFormDrawerProps {
   open: boolean;
@@ -123,6 +125,20 @@ const PropertyFormDrawer: React.FC<PropertyFormDrawerProps> = ({ open, onOpenCha
     }
   }, [property, open]);
 
+  // A property can still be linked to activities that are no longer on its own
+  // side's list (e.g. old rental activities on a بيع property). The backend
+  // rejects those on save ("activities.0 غير موجودة"), so drop them from the
+  // selection and let the user pick from the current list. Nothing is deleted
+  // until the property is saved.
+  useEffect(() => {
+    if (!open || !activityOptions.length) return;
+    setForm(prev => {
+      const current = prev.activities || [];
+      const valid = current.filter(a => activityOptions.includes(a));
+      return valid.length === current.length ? prev : { ...prev, activities: valid };
+    });
+  }, [open, property, activityOptions]);
+
   // Default a new property to the first category of its own side's list, once
   // that list is known — the drawer can open before the lookups have landed, and
   // the two sides no longer share a category that could be hard-coded here.
@@ -221,7 +237,7 @@ const PropertyFormDrawer: React.FC<PropertyFormDrawerProps> = ({ open, onOpenCha
 
   // The phone rides along in the الوسيط / مسؤول العقار labels since the separate
   // phone fields are gone.
-  const clientLabel = (c: ClientOption) => (c.phone ? `${c.full_name} — ${c.phone}` : c.full_name);
+  const clientLabel = (c: ClientOption) => (c.phone ? `${c.full_name} — ${formatPhone(c.phone)}` : c.full_name);
 
   const handleOwnerChange = (client: ClientOption) => {
     setForm(prev => ({ ...prev, owner_id: client.id, owner_name: client.full_name }));
@@ -317,6 +333,7 @@ const PropertyFormDrawer: React.FC<PropertyFormDrawerProps> = ({ open, onOpenCha
       status: (form.status as PropertyStatus) || 'متاح',
       rent_amount: form.rent_amount,
       price: form.price,
+      income_amount: needsIncomeAmount ? form.income_amount : undefined,
       conditions: form.conditions,
       grace_period: form.grace_period,
       tenant_id: form.tenant_id,
@@ -336,6 +353,12 @@ const PropertyFormDrawer: React.FC<PropertyFormDrawerProps> = ({ open, onOpenCha
   };
 
   const statuses = propertyStatusesFor(listingType);
+
+  // عقارات البيع: choosing the حالة اشغال "ايراد" asks for the income amount.
+  // Hamza variants are folded so "إيراد" matches too.
+  const needsIncomeAmount = !isRental
+    && (form.activities || []).some(a => a.trim().replace(/[إأآ]/g, 'ا') === 'ايراد');
+  const incomeAmountMissing = needsIncomeAmount && !(Number(form.income_amount) >= 0 && form.income_amount != null);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -454,6 +477,22 @@ const PropertyFormDrawer: React.FC<PropertyFormDrawerProps> = ({ open, onOpenCha
                 searchPlaceholder="بحث عن نشاط..."
               />
             </div>
+
+            {/* مبلغ الإيراد — عقارات البيع فقط، مطلوب عند اختيار حالة الاشغال "ايراد" */}
+            {needsIncomeAmount && (
+              <div>
+                <Label>مبلغ الإيراد *</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={0}
+                    value={form.income_amount ?? ''}
+                    onChange={e => updateField('income_amount', e.target.value ? Number(e.target.value) : undefined)}
+                  />
+                  <span className="text-sm text-muted-foreground whitespace-nowrap">د.ك</span>
+                </div>
+              </div>
+            )}
 
             {/* 4. المالك */}
             <div>
@@ -586,7 +625,7 @@ const PropertyFormDrawer: React.FC<PropertyFormDrawerProps> = ({ open, onOpenCha
             </div>
             <div>
               <Label>رقم الحارس</Label>
-              <Input value={form.guard_phone || ''} onChange={e => updateField('guard_phone', e.target.value)} />
+              <PhoneInput value={form.guard_phone} onChange={v => updateField('guard_phone', v)} />
             </div>
 
             {/* العمولة */}
@@ -828,7 +867,7 @@ const PropertyFormDrawer: React.FC<PropertyFormDrawerProps> = ({ open, onOpenCha
             hides the actions. env(safe-area-inset-bottom) clears the indicator; it is
             0 on devices that have none, so desktop spacing is unaffected. */}
         <div className="shrink-0 flex items-center gap-3 p-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] border-t">
-          <Button onClick={handleSubmit}>حفظ</Button>
+          <Button onClick={handleSubmit} disabled={incomeAmountMissing}>حفظ</Button>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>إلغاء</Button>
         </div>
       </SheetContent>

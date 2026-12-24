@@ -54,6 +54,9 @@ class PublicViewController extends Controller
         return [
             'type'         => 'unit',
             'unit_number'  => $unit->unit_number,
+            // Units carry no code of their own; they show the parent property's,
+            // same as the link preview (LinkPreviewController).
+            'property_code' => $property?->property_code,
             'unit_type'    => $unit->unit_type,
             'category'     => $unit->unit_type,
             // Units created in bulk carry their own activities; older ones have

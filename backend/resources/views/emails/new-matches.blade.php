@@ -24,7 +24,7 @@
                 </div>
                 @if ($request->client?->phone)
                     <div style="font-size:12px; color:#9ca3af; padding-top:2px; {{ Fmt::LTR }}">
-                        {{ $request->client->phone }}
+                        {{ \App\Support\Phone::display($request->client->phone) }}
                     </div>
                 @endif
                 {{-- The criteria, so the admin can judge the fit without opening

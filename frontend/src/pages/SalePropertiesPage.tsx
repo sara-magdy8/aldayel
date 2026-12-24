@@ -29,6 +29,7 @@ import PropertyLogDialog from '@/components/PropertyLogDialog';
 import PropertySoumsDialog from '@/components/PropertySoumsDialog';
 import PropertyProspectsDialog from '@/components/PropertyProspectsDialog';
 import { Label } from '@/components/ui/label';
+import { formatPhone, telHref } from '@/lib/phone';
 
 // Same colour scheme as RentalPropertiesPage. The table has no الحالة column,
 // so the status is carried by the stripe on the row's start edge (and the row
@@ -279,7 +280,7 @@ const SalePropertiesPage = () => {
       area, governorate_id, area_id, location_link, description, guard_name, guard_phone,
       broker_id, manager_id,
       forsale_link, instagram_link, whatsapp_link, marketing_status, show_soum_in_pdf, commission,
-      notes, status, rent_amount, price, conditions, grace_period,
+      notes, status, rent_amount, price, income_amount, conditions, grace_period,
       tenant_id, tenant_start, tenant_end, sale_date,
     } = property;
     const formData: PropertyFormData = {
@@ -294,6 +295,8 @@ const SalePropertiesPage = () => {
       tenant_id: tenant_id ?? null,
       forsale_link, instagram_link, whatsapp_link, marketing_status, show_soum_in_pdf, commission,
       notes, status, rent_amount, price, conditions, grace_period,
+      // Explicit null so un-selecting "ايراد" clears the stored amount.
+      income_amount: income_amount ?? null,
       tenant_start, tenant_end, sale_date,
     };
     try {
@@ -826,7 +829,7 @@ const SalePropertiesPage = () => {
                       <TableCell className="font-medium">{r.client_name}</TableCell>
                       <TableCell dir="ltr" className="text-right">
                         {r.client_phone
-                          ? <a href={`tel:${r.client_phone}`} className="text-primary hover:underline">{r.client_phone}</a>
+                          ? <a href={telHref(r.client_phone)} className="text-primary hover:underline" dir="ltr">{formatPhone(r.client_phone)}</a>
                           : '-'}
                       </TableCell>
                       <TableCell>{r.category}</TableCell>

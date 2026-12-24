@@ -22,6 +22,7 @@ import {
   ClientsReportData,
   ContractRow,
 } from '@/services/reports';
+import { formatPhone } from '@/lib/phone';
 
 const COLORS = ['#1E40AF', '#16A34A', '#D97706', '#DC2626', '#8B5CF6', '#6B7280'];
 
@@ -796,7 +797,7 @@ const ClientsReportTab = () => {
     if (statusFilter.length) filters.push(`الحالة: ${statusFilter.join('، ')}`);
     exportReportPDF('تقرير العملاء', filters,
       [{ header: '#', key: 'idx' }, { header: 'الاسم', key: 'name' }, { header: 'الهاتف', key: 'phone' }, { header: 'النوع', key: 'type' }, { header: 'الحالة', key: 'status' }],
-      clients.map((c, i) => ({ idx: String(i + 1), name: c.full_name, phone: c.phone, type: c.type, status: c.status })),
+      clients.map((c, i) => ({ idx: String(i + 1), name: c.full_name, phone: formatPhone(c.phone), type: c.type, status: c.status })),
       [
         { label: 'إجمالي العملاء', value: clients.length.toString() },
         { label: 'الأفراد',        value: individuals.toString() },
@@ -860,7 +861,7 @@ const ClientsReportTab = () => {
                 <TableRow key={c.id}>
                   <TableCell>{i + 1}</TableCell>
                   <TableCell className="font-medium">{c.full_name}</TableCell>
-                  <TableCell dir="ltr" className="text-right">{c.phone}</TableCell>
+                  <TableCell dir="ltr" className="text-right">{formatPhone(c.phone)}</TableCell>
                   <TableCell><Badge variant="outline">{c.type}</Badge></TableCell>
                   <TableCell><Badge className={c.status === 'نشط' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}>{c.status}</Badge></TableCell>
                   <TableCell>{c.requests_count}</TableCell>

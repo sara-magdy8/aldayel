@@ -47,22 +47,22 @@ class DatabaseSeeder extends Seeder
 
         // ── Settings ───────────────────────────────────────────
         Setting::set('office_name',    'مكتب العقارات');
-        Setting::set('office_phone',   '965-2222-3333');
+        Setting::set('office_phone',   '22223333');
         Setting::set('office_email',   'info@office.com');
         Setting::set('office_address', 'الكويت — حولي — شارع تونس');
 
         // ── Clients ────────────────────────────────────────────
         $clients = [
-            ['full_name' => 'محمد عبدالله الرشيد',   'phone' => '96550012345', 'type' => 'فرد',  'status' => 'نشط'],
-            ['full_name' => 'شركة الخليج للاستثمار', 'phone' => '96522221111', 'type' => 'شركة', 'status' => 'نشط'],
-            ['full_name' => 'فاطمة يوسف المطيري',    'phone' => '96555128890', 'type' => 'فرد',  'status' => 'نشط'],
-            ['full_name' => 'عبدالعزيز سالم العنزي', 'phone' => '96566004321', 'type' => 'فرد',  'status' => 'نشط'],
-            ['full_name' => 'مؤسسة النور التجارية',  'phone' => '96523456789', 'type' => 'شركة', 'status' => 'غير نشط'],
-            ['full_name' => 'نورة خالد الحربي',      'phone' => '96556781234', 'type' => 'فرد',  'status' => 'نشط'],
-            ['full_name' => 'سعد محمد البلوشي',      'phone' => '96599003344', 'type' => 'فرد',  'status' => 'نشط'],
-            ['full_name' => 'شركة الأفق العقارية',   'phone' => '96522115566', 'type' => 'شركة', 'status' => 'نشط'],
-            ['full_name' => 'منى عيسى الشمري',       'phone' => '96555447788', 'type' => 'فرد',  'status' => 'نشط'],
-            ['full_name' => 'جاسم علي العجمي',       'phone' => '96566772233', 'type' => 'فرد',  'status' => 'نشط'],
+            ['full_name' => 'محمد عبدالله الرشيد',   'phone' => '50012345', 'type' => 'فرد',  'status' => 'نشط'],
+            ['full_name' => 'شركة الخليج للاستثمار', 'phone' => '22221111', 'type' => 'شركة', 'status' => 'نشط'],
+            ['full_name' => 'فاطمة يوسف المطيري',    'phone' => '55128890', 'type' => 'فرد',  'status' => 'نشط'],
+            ['full_name' => 'عبدالعزيز سالم العنزي', 'phone' => '66004321', 'type' => 'فرد',  'status' => 'نشط'],
+            ['full_name' => 'مؤسسة النور التجارية',  'phone' => '23456789', 'type' => 'شركة', 'status' => 'غير نشط'],
+            ['full_name' => 'نورة خالد الحربي',      'phone' => '56781234', 'type' => 'فرد',  'status' => 'نشط'],
+            ['full_name' => 'سعد محمد البلوشي',      'phone' => '99003344', 'type' => 'فرد',  'status' => 'نشط'],
+            ['full_name' => 'شركة الأفق العقارية',   'phone' => '22115566', 'type' => 'شركة', 'status' => 'نشط'],
+            ['full_name' => 'منى عيسى الشمري',       'phone' => '55447788', 'type' => 'فرد',  'status' => 'نشط'],
+            ['full_name' => 'جاسم علي العجمي',       'phone' => '66772233', 'type' => 'فرد',  'status' => 'نشط'],
         ];
 
         foreach ($clients as $client) {

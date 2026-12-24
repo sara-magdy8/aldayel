@@ -1,4 +1,5 @@
 import { Collection } from '@/types';
+import { toInternationalDigits } from '@/lib/phone';
 
 /**
  * Getting a payment link to the client.
@@ -9,30 +10,9 @@ import { Collection } from '@/types';
  * backend instead — it owns the mailer and the client's address.
  */
 
-/** Clients are Kuwaiti unless their stored number already carries a country code. */
-const DEFAULT_COUNTRY_CODE = '965';
-
-/** Local Kuwaiti numbers are 8 digits — anything longer already has a prefix. */
-const LOCAL_NUMBER_LENGTH = 8;
-
-/**
- * Reduce a stored phone to the digits-only international form wa.me expects.
- *
- * Numbers are typed by hand, so they arrive as `965-5001-2345`, `+965 5001 2345`,
- * `0096550012345` or a bare `50012345`. Returns null when nothing usable is left.
- */
+/** Digits-only international form wa.me expects (country code comes from lib/phone). */
 export function toWhatsAppNumber(phone?: string | null): string | null {
-  let digits = (phone ?? '').replace(/\D/g, '');
-
-  // International prefixes: `00` (dialled) — a leading `+` is already gone above.
-  if (digits.startsWith('00')) digits = digits.slice(2);
-  // A local number written with a trunk `0`, e.g. `05001 2345`.
-  if (digits.startsWith('0')) digits = digits.replace(/^0+/, '');
-
-  if (digits.length === LOCAL_NUMBER_LENGTH) digits = DEFAULT_COUNTRY_CODE + digits;
-
-  // Shorter than a local number means the field held junk, not a phone.
-  return digits.length >= LOCAL_NUMBER_LENGTH ? digits : null;
+  return toInternationalDigits(phone);
 }
 
 /** True when this collection is a payment link the office chose to WhatsApp. */

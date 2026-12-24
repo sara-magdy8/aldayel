@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -16,6 +17,7 @@ import { Soum, SoumFormData, SoumType, SOUM_TYPES, SOUM_TYPE_INDIRECT, soumsServ
 import { clientsService, ClientOption } from '@/services/clients';
 import { AsyncSearchableSelect } from '@/components/ui/async-searchable-select';
 import QuickAddClientDialog from './QuickAddClientDialog';
+import { formatPhone } from '@/lib/phone';
 
 interface PropertySoumsDialogProps {
   /** The listing whose bids are shown; null keeps the dialog closed. */
@@ -152,7 +154,7 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
   const fetchBrokers = (search: string) =>
     clientsService.options({ search: search || undefined, type: ['وسيط'], status: ['نشط'] });
 
-  const clientLabel = (c: ClientOption) => (c.phone ? `${c.full_name} — ${c.phone}` : c.full_name);
+  const clientLabel = (c: ClientOption) => (c.phone ? `${c.full_name} — ${formatPhone(c.phone)}` : c.full_name);
 
   const pickClient = (client?: ClientOption) =>
     setEditing(prev => (prev
@@ -326,13 +328,11 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
                   <div className="space-y-1.5">
                     <Label htmlFor="soum-broker-phone">رقم هاتف الوسيط <RequiredMark /></Label>
                     {/* Read-only: the number lives on the client's card. */}
-                    <Input
+                    <PhoneInput
                       id="soum-broker-phone"
                       readOnly
-                      dir={editing.data.broker_phone ? 'ltr' : 'rtl'}
-                      className="text-left"
-                      value={editing.data.broker_phone ?? ''}
-                      placeholder="يُعبّأ تلقائياً من بيانات العميل"
+                      value={editing.data.broker_phone}
+                      onChange={() => {}}
                     />
                   </div>
                 </div>
@@ -385,7 +385,7 @@ const PropertySoumsDialog: React.FC<PropertySoumsDialogProps> = ({ property, onC
                           </TableCell>
                           <TableCell>
                             {s.broker_name
-                              ? <span>{s.broker_name}{s.broker_phone ? ` — ${s.broker_phone}` : ''}</span>
+                              ? <span>{s.broker_name}{s.broker_phone ? ` — ${formatPhone(s.broker_phone)}` : ''}</span>
                               : '-'}
                           </TableCell>
                           <TableCell>{s.created_by_name || '-'}</TableCell>

@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { publicViewService, PublicView } from '@/services/publicView';
 import { settingsService } from '@/services/settings';
+import { formatPhone, telHref } from '@/lib/phone';
 
 /**
  * Uniform thumbnail grid. Every image is cropped to a square tile so the row
@@ -295,6 +296,13 @@ const PublicViewPage = () => {
             )}
 
             <div className="grid gap-4">
+              {data.property_code && (
+                <div className="flex justify-between py-2 border-b">
+                  <span className="text-muted-foreground">كود العقار</span>
+                  <span className="font-medium" dir="ltr">{data.property_code}</span>
+                </div>
+              )}
+
               {!isUnit && data.property_type && (
                 <div className="flex justify-between py-2 border-b">
                   <span className="text-muted-foreground">نوع العقار</span>
@@ -312,7 +320,7 @@ const PublicViewPage = () => {
 
               {data.activity && (
                 <div className="flex justify-between py-2 border-b">
-                  <span className="text-muted-foreground">النشاط</span>
+                  <span className="text-muted-foreground">{isRental ? 'النشاط' : 'حالة الاشغال'}</span>
                   <span className="font-medium">{data.activity}</span>
                 </div>
               )}
@@ -338,10 +346,28 @@ const PublicViewPage = () => {
                 </div>
               )}
 
-              {data.soum != null && (
+              {/* Price 0 + a bid → "السعر على السوم" with the amount. A positive price
+                  already shows alone, so the bid row is skipped then. */}
+              {!showPrice && data.soum != null && (
                 <div className="flex justify-between py-2 border-b">
                   <span className="text-muted-foreground">{soumLabel}</span>
                   <span className="font-bold text-primary text-lg">{data.soum.toLocaleString()} د.ك</span>
+                </div>
+              )}
+
+              {/* Price 0 and no bid → "السعر: على السوم". Only for an explicit 0, so a
+                  hidden price (null) does not announce itself as open to bids. */}
+              {!isUnit && !isRental && data.price != null && Number(data.price) === 0 && data.soum == null && (
+                <div className="flex justify-between py-2 border-b">
+                  <span className="text-muted-foreground">السعر</span>
+                  <span className="font-bold text-primary text-lg">على السوم</span>
+                </div>
+              )}
+
+              {!isRental && data.income_amount != null && (
+                <div className="flex justify-between py-2 border-b">
+                  <span className="text-muted-foreground">مبلغ الإيراد</span>
+                  <span className="font-bold text-primary text-lg">{data.income_amount.toLocaleString()} د.ك</span>
                 </div>
               )}
 
@@ -369,7 +395,7 @@ const PublicViewPage = () => {
                     {data.contacts.map(phone => (
                       <li key={phone} className="flex items-center gap-2">
                         <Phone size={14} className="text-muted-foreground" />
-                        <a href={`tel:${phone}`} className="font-medium hover:underline" dir="ltr">{phone}</a>
+                        <a href={telHref(phone)} className="font-medium hover:underline" dir="ltr">{formatPhone(phone)}</a>
                       </li>
                     ))}
                   </ul>

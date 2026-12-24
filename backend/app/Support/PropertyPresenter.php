@@ -22,11 +22,15 @@ class PropertyPresenter
     public static function detail(Property $property, bool $respectVisibility): array
     {
         $contacts     = self::contacts($property->propertyCat);
-        $displayPrice = $property->rent_amount ?? $property->price;
+        // An unset sale price counts as 0 ("على السوم"). A price the owner hides
+        // on the public link is nulled below, so it is not confused with this.
+        $displayPrice = $property->rent_amount ?? $property->price
+            ?? ($property->listing_type !== 'إيجار' ? 0 : null);
 
         $data = [
             'type'          => 'property',
             'name'          => $property->name,
+            'property_code' => $property->property_code,
             'property_type' => $property->property_type,
             'category'      => $property->category,
             'activity'      => $property->activity,
@@ -53,6 +57,12 @@ class PropertyPresenter
             'listing_type'  => $property->listing_type,
             'conditions'    => $property->conditions,
             'grace_period'  => $property->grace_period,
+            // مبلغ الإيراد — بيع only. It is a money figure, so on the public link
+            // it follows the same public_show_price toggle as the price.
+            'income_amount' => ($property->listing_type !== 'إيجار' && $property->income_amount !== null
+                && (! $respectVisibility || $property->public_show_price))
+                ? (float) $property->income_amount
+                : null,
             // Marketing post for the property. Not gated by a public_show_*
             // toggle — the linked Instagram post is already public, and the
             // client simply hides the button when this is empty.
@@ -97,7 +107,7 @@ class PropertyPresenter
         $phones = $category?->contactPhones() ?? [];
 
         if ($phones === [] && ($office = Setting::get('office_phone'))) {
-            $phones = [trim((string) $office)];
+            $phones = array_values(array_filter([Phone::display((string) $office)]));
         }
 
         return $phones;

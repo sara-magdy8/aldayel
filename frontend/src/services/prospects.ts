@@ -39,9 +39,12 @@ export const prospectsService = {
     }));
   },
 
-  /** POST /api/properties/{property}/prospects — the backend records who added it and when. */
-  add(propertyId: string, clientId: string): Promise<{ id: number }> {
-    return apiClient.post<{ id: number }>(`/properties/${propertyId}/prospects`, { client_id: clientId });
+  /**
+   * POST /api/properties/{property}/prospects — the backend records who added them
+   * and when. `skipped` counts clients that were already on the property.
+   */
+  add(propertyId: string, clientIds: string[]): Promise<{ added: number; skipped: number }> {
+    return apiClient.post<{ added: number; skipped: number }>(`/properties/${propertyId}/prospects`, { client_ids: clientIds });
   },
 
   /** DELETE /api/prospects/{prospect} */

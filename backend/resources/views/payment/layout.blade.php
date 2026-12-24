@@ -109,7 +109,7 @@
         @yield('content')
 
         @if ($phone)
-            <p class="contact">للاستفسار: <a href="tel:{{ $phone }}">{{ $phone }}</a></p>
+            <p class="contact">للاستفسار: <a href="tel:{{ \App\Support\Phone::dial($phone) }}">{{ \App\Support\Phone::display($phone) }}</a></p>
         @endif
     </div>
 </body>

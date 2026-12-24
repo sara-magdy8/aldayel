@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Eye, Pencil, Trash2, Users, Building2, User, Handshake, UserCog, Loader2, Heart } from 'lucide-react';
+import { Plus, Eye, Pencil, Trash2, Users, Building2, User, Handshake, UserCog, Loader2, Heart, MessageCircle } from 'lucide-react';
 import DataTablePagination, { DEFAULT_PER_PAGE } from '@/components/DataTablePagination';
 import ResetFiltersButton from '@/components/ResetFiltersButton';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ import ClientFormDialog from '@/components/ClientFormDialog';
 import ClientViewDrawer from '@/components/ClientViewDrawer';
 import ClientPreferencesDialog from '@/components/ClientPreferencesDialog';
 import { Label } from '@/components/ui/label';
+import { formatPhone, whatsAppHref } from '@/lib/phone';
 
 const clientStatusColors: Record<string, string> = {
   'نشط': 'bg-green-100 text-green-800',
@@ -191,6 +192,7 @@ const ClientsPage = () => {
           email: formData.email,
           type: formData.type,
           company_activity: formData.company_activity,
+          represented_entity: formData.represented_entity,
           company_rep_name: formData.company_rep_name,
           company_rep_phone: formData.company_rep_phone,
           responsible_user_id: formData.responsible_user_id,
@@ -206,6 +208,7 @@ const ClientsPage = () => {
           email: formData.email,
           type: formData.type,
           company_activity: formData.company_activity,
+          represented_entity: formData.represented_entity,
           company_rep_name: formData.company_rep_name,
           company_rep_phone: formData.company_rep_phone,
           responsible_user_id: formData.responsible_user_id,
@@ -400,11 +403,19 @@ const ClientsPage = () => {
                 <TableRow key={c.id}>
                   <TableCell>{(page - 1) * 20 + i + 1}</TableCell>
                   <TableCell className="font-medium">{c.full_name}</TableCell>
-                  <TableCell>{c.phone}</TableCell>
+                  <TableCell dir="ltr" className="text-right">
+                    {whatsAppHref(c.phone)
+                      ? <a href={whatsAppHref(c.phone)} target="_blank" rel="noopener noreferrer" title="فتح واتساب" className="inline-flex items-center gap-1.5 text-primary hover:underline"><MessageCircle size={14} />{formatPhone(c.phone)}</a>
+                      : formatPhone(c.phone)}
+                  </TableCell>
                   <TableCell>{c.email || '-'}</TableCell>
                   <TableCell>{c.company_activity || '-'}</TableCell>
                   <TableCell>{c.company_rep_name || '-'}</TableCell>
-                  <TableCell>{c.company_rep_phone || '-'}</TableCell>
+                  <TableCell dir="ltr" className="text-right">
+                    {whatsAppHref(c.company_rep_phone)
+                      ? <a href={whatsAppHref(c.company_rep_phone)} target="_blank" rel="noopener noreferrer" title="فتح واتساب" className="inline-flex items-center gap-1.5 text-primary hover:underline"><MessageCircle size={14} />{formatPhone(c.company_rep_phone)}</a>
+                      : formatPhone(c.company_rep_phone) || '-'}
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline" className={clientTypeColors[c.type]}>{c.type}</Badge>
                   </TableCell>

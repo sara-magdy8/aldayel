@@ -7,6 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { FileText } from 'lucide-react';
 import { Collection } from '@/types';
 import { exportInvoicePDF } from '@/lib/invoicePdf';
+import { formatPhone } from '@/lib/phone';
 
 const typeColors: Record<string, string> = {
   'عمولة': 'bg-purple-100 text-purple-800',
@@ -64,7 +65,7 @@ const CollectionViewDrawer: React.FC<Props> = ({ collection, onClose, onCreateIn
         <ScrollArea className="flex-1 min-h-0 px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <h4 className="font-bold text-sm mb-2 text-primary">بيانات العميل</h4>
           <InfoRow label="الاسم" value={collection.client_name} />
-          <InfoRow label="الهاتف" value={collection.client_phone} />
+          <InfoRow label="الهاتف" value={formatPhone(collection.client_phone)} />
 
           <Separator className="my-4" />
           <h4 className="font-bold text-sm mb-2 text-primary">بيانات العقار</h4>

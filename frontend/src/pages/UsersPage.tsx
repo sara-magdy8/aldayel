@@ -14,6 +14,7 @@ import { usersService, AppUser, Role, UserFormData } from '@/services/users';
 import { authService } from '@/services/auth';
 import { ApiError } from '@/services/api';
 import UserFormDialog from '@/components/UserFormDialog';
+import { formatPhone } from '@/lib/phone';
 
 /**
  * Badge colour per role slug. Labels are not listed here — those come from the
@@ -205,7 +206,7 @@ const UsersPage = () => {
                   <TableCell>{u.email}</TableCell>
                   <TableCell>
                     {u.phone
-                      ? <span dir="ltr" className="inline-block">{u.phone}</span>
+                      ? <span dir="ltr" className="inline-block">{formatPhone(u.phone)}</span>
                       : <span className="text-muted-foreground">—</span>}
                   </TableCell>
                   <TableCell>

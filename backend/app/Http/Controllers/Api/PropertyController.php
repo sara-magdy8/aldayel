@@ -316,6 +316,7 @@ class PropertyController extends Controller
             'status'        => 'required|exists:property_statuses,name',
             'rent_amount'   => 'nullable|numeric',
             'price'         => 'nullable|numeric',
+            'income_amount' => 'nullable|numeric|min:0',
             'conditions'    => 'nullable|string',
             'grace_period'  => 'nullable|string',
             'tenant_id'     => $this->clientRule('فرد', 'شركة'),
@@ -326,6 +327,7 @@ class PropertyController extends Controller
 
         unset($data['activities']);
         $data = $this->clearBuildingStatusForRentals($data, $data['listing_type']);
+        $data = $this->resolveIncomeAmount($data, $request, $data['listing_type']);
         if($data['status'] === 'متاح') {
             $data['public_link_enabled'] = $data['public_show_price'] = $data['public_show_location'] = $data['public_show_contact'] = 1;
         } 
@@ -397,6 +399,7 @@ class PropertyController extends Controller
             'status'        => 'sometimes|exists:property_statuses,name',
             'rent_amount'   => 'nullable|numeric',
             'price'         => 'nullable|numeric',
+            'income_amount' => 'nullable|numeric|min:0',
             'conditions'    => 'nullable|string',
             'grace_period'  => 'nullable|string',
             'tenant_id'     => $this->clientRule('فرد', 'شركة'),
@@ -408,6 +411,7 @@ class PropertyController extends Controller
         unset($data['activities']);
 
         $data = $this->clearBuildingStatusForRentals($data, $data['listing_type'] ?? $property->listing_type);
+        $data = $this->resolveIncomeAmount($data, $request, $data['listing_type'] ?? $property->listing_type);
 
         // Moving a property between إيجار and بيع carries its code into the other
         // series, where that number may already be taken — the rule above cannot
@@ -479,6 +483,32 @@ class PropertyController extends Controller
 
         $property->delete();
         return response()->json(['message' => 'تم الحذف.']);
+    }
+
+    /**
+     * مبلغ الإيراد — required when a بيع property's activities include "ايراد",
+     * cleared otherwise.
+     */
+    private function resolveIncomeAmount(array $data, Request $request, string $listingType): array
+    {
+        // A partial update that leaves activities out leaves the income amount alone too.
+        if (! $request->has('activities') && ! $request->boolean('sync_activities')) {
+            return $data;
+        }
+
+        $normalise = fn ($n) => str_replace(['إ', 'أ', 'آ'], 'ا', trim((string) $n));
+        $hasIncome = $listingType !== 'إيجار'
+            && collect((array) $request->input('activities', []))->contains(fn ($n) => $normalise($n) === 'ايراد');
+
+        if (! $hasIncome) {
+            $data['income_amount'] = null;
+        } elseif (! isset($data['income_amount']) || $data['income_amount'] === '') {
+            throw ValidationException::withMessages([
+                'income_amount' => 'مبلغ الإيراد مطلوب عند اختيار حالة الاشغال "ايراد".',
+            ]);
+        }
+
+        return $data;
     }
 
     /**

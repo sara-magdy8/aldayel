@@ -42,6 +42,8 @@ export interface ClientOption {
 }
 
 export interface ClientOptionFilters {
+  /** Property id — leaves out clients already added to its العملاء المحتملون. */
+  not_prospect_of?: string;
   search?: string;
   type?: string[];
   /** e.g. ['نشط'] to offer active clients only. */
@@ -131,6 +133,7 @@ export const clientsService = {
     appendArrayParam(params, 'status', filters.status);
     if (filters.include) params.set('include', filters.include);
     if (filters.limit != null) params.set('limit', String(filters.limit));
+    if (filters.not_prospect_of) params.set('not_prospect_of', filters.not_prospect_of);
     const qs = params.toString();
 
     const raw = await apiClient.get<(Omit<ClientOption, 'id'> & { id: number })[]>(

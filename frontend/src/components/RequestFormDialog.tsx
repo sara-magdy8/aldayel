@@ -17,6 +17,7 @@ import { Client, ClientRequest, ClientType, RequestCategory, RequestStatus, Requ
 import { useLookups } from '@/contexts/LookupsContext';
 import { clientsService, ClientOption } from '@/services/clients';
 import QuickAddClientDialog from './QuickAddClientDialog';
+import { formatPhone } from '@/lib/phone';
 
 /**
  * A request is raised by the person looking to rent or buy — never by a وسيط or
@@ -101,7 +102,7 @@ const RequestFormDialog: React.FC<RequestFormDialogProps> = ({ open, onOpenChang
       // The request already carries the resolved broker name/phone, so the
       // trigger needs no lookup of its own.
       setBrokerLabel(request.broker_id
-        ? [request.broker_name, request.broker_phone_num].filter(Boolean).join(' — ')
+        ? [request.broker_name, formatPhone(request.broker_phone_num)].filter(Boolean).join(' — ')
         : '');
       setNotes(request.notes || '');
       setStatus(request.status);
@@ -137,7 +138,7 @@ const RequestFormDialog: React.FC<RequestFormDialogProps> = ({ open, onOpenChang
     clientsService.options({ search: search || undefined, type: ['وسيط'] });
 
   const brokerOptionLabel = (b: ClientOption) =>
-    b.phone ? `${b.full_name} — ${b.phone}` : b.full_name;
+    b.phone ? `${b.full_name} — ${formatPhone(b.phone)}` : b.full_name;
 
   const pickBroker = (broker?: ClientOption) => {
     setBrokerId(broker?.id ?? '');
@@ -255,7 +256,7 @@ const RequestFormDialog: React.FC<RequestFormDialogProps> = ({ open, onOpenChang
                     className="w-full justify-between font-normal"
                   >
                     <span className={cn('truncate', !selectedClient && 'text-muted-foreground')}>
-                      {selectedClient ? `${selectedClient.full_name} — ${selectedClient.phone}` : 'اختر عميل'}
+                      {selectedClient ? `${selectedClient.full_name} — ${formatPhone(selectedClient.phone)}` : 'اختر عميل'}
                     </span>
                     <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
@@ -275,7 +276,7 @@ const RequestFormDialog: React.FC<RequestFormDialogProps> = ({ open, onOpenChang
                             {clientOptions.map(c => (
                               <CommandItem key={c.id} value={c.id} onSelect={() => pickClient(c)}>
                                 <Check className={cn('me-2 h-4 w-4', clientId === c.id ? 'opacity-100' : 'opacity-0')} />
-                                {c.full_name} — {c.phone}
+                                {c.full_name} — {formatPhone(c.phone)}
                               </CommandItem>
                             ))}
                           </CommandGroup>

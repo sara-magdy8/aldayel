@@ -62,6 +62,7 @@ interface RawProperty {
   status: PropertyStatus;
   rent_amount?: number | null;
   price?: number | null;
+  income_amount?: number | string | null;
   conditions?: string | null;
   grace_period?: string | null;
   tenant_id?: number | null;
@@ -120,6 +121,7 @@ function normaliseProperty(raw: RawProperty): Property {
     notes: raw.notes ?? undefined,
     rent_amount: raw.rent_amount ?? undefined,
     price: raw.price ?? undefined,
+    income_amount: raw.income_amount != null ? Number(raw.income_amount) : undefined,
     conditions: raw.conditions ?? undefined,
     grace_period: raw.grace_period ?? undefined,
     tenant_id: raw.tenant_id != null ? String(raw.tenant_id) : undefined,
@@ -150,6 +152,8 @@ function normaliseProperty(raw: RawProperty): Property {
 export interface PropertyViewData {
   type: 'property';
   name: string;
+  /** كود العقار */
+  property_code?: string | null;
   property_type?: string;
   category?: string;
   activity?: string | null;
@@ -157,6 +161,8 @@ export interface PropertyViewData {
   area?: number | null;
   description?: string | null;
   price?: number | null;
+  /** مبلغ الإيراد — بيع only; null when not set. */
+  income_amount?: number | null;
   address?: string | null;
   location_link?: string | null;
   /** رقم التواصل — phones of the category's assigned users, one per entry (see PublicView.contacts). */
@@ -207,6 +213,8 @@ export interface PropertyFormData {
   status: PropertyStatus;
   rent_amount?: number;
   price?: number;
+  /** مبلغ الإيراد — null clears it (sent when "ايراد" is no longer selected). */
+  income_amount?: number | null;
   conditions?: string;
   grace_period?: string;
   // `tenant_name` is not writable — the backend derives it from this id.
@@ -340,7 +348,7 @@ export interface PropertyAttachmentDto {
  * cleared the dropdown. Laravel's ConvertEmptyStringsToNull turns the '' back
  * into null, which the `nullable` rule accepts.
  */
-const CLEARABLE_FIELDS = new Set(['broker_id', 'manager_id', 'tenant_id']);
+const CLEARABLE_FIELDS = new Set(['broker_id', 'manager_id', 'tenant_id', 'income_amount']);
 
 /** Append non-empty form fields onto a FormData body for a multipart request. */
 function appendFormData(fd: FormData, data: Partial<PropertyFormData>): void {

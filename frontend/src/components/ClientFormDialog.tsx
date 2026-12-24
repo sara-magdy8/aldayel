@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -19,7 +20,7 @@ interface ClientFormDialogProps {
 
 const EMPTY_FORM = {
   full_name: '', phone: '', email: '', type: 'فرد' as ClientType, notes: '',
-  company_activity: '', company_rep_name: '', company_rep_phone: '',
+  company_activity: '', represented_entity: '', company_rep_name: '', company_rep_phone: '',
   responsible_user_id: '', responsible_user_name: '',
   // الحالة — stored as 1/0 on the backend, carried here as the label the API expects.
   status: 'نشط' as Client['status'],
@@ -35,6 +36,7 @@ const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, onOpenChange,
         full_name: client.full_name, phone: client.phone, email: client.email || '',
         type: client.type, notes: client.notes || '',
         company_activity: client.company_activity || '',
+        represented_entity: client.represented_entity || '',
         company_rep_name: client.company_rep_name || '',
         company_rep_phone: client.company_rep_phone || '',
         responsible_user_id: client.responsible_user_id || '',
@@ -47,6 +49,7 @@ const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, onOpenChange,
   }, [client, open]);
 
   const isCompany = form.type === 'شركة';
+  const isPropertyManager = form.type === 'مسؤول العقار';
   const canSave = !!form.full_name && !!form.phone
     && (!isCompany || (!!form.company_rep_name && !!form.company_rep_phone));
 
@@ -61,6 +64,8 @@ const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, onOpenChange,
       // Company data belongs to companies only — drop it for any other type.
       // Activity is sent even when blank, so clearing it on edit is saved.
       company_activity: isCompany ? form.company_activity : undefined,
+      // Optional, مسؤول العقار only; blank is sent so clearing it on edit is saved.
+      represented_entity: isPropertyManager ? form.represented_entity : undefined,
       company_rep_name: isCompany ? form.company_rep_name : undefined,
       company_rep_phone: isCompany ? form.company_rep_phone : undefined,
       // null rather than undefined, so clearing it on edit is saved.
@@ -100,7 +105,7 @@ const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, onOpenChange,
           </div>
           <div>
             <Label>رقم الهاتف *</Label>
-            <Input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} dir="ltr" className="text-left" />
+            <PhoneInput value={form.phone} onChange={v => setForm(f => ({ ...f, phone: v }))} />
           </div>
           <div>
             <Label>البريد الإلكتروني</Label>
@@ -112,6 +117,12 @@ const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, onOpenChange,
               <Input value={form.company_activity} onChange={e => setForm(f => ({ ...f, company_activity: e.target.value }))} maxLength={255} />
             </div>
           )}
+          {isPropertyManager && (
+            <div>
+              <Label>الجهة التي يمثلها</Label>
+              <Input value={form.represented_entity} onChange={e => setForm(f => ({ ...f, represented_entity: e.target.value }))} maxLength={255} />
+            </div>
+          )}
           {isCompany && (
             <div className="space-y-4 rounded-md border bg-muted p-3">
               <p className="text-sm font-medium">بيانات ممثل الشركة</p>
@@ -121,7 +132,7 @@ const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, onOpenChange,
               </div>
               <div>
                 <Label>رقم هاتف الممثل *</Label>
-                <Input value={form.company_rep_phone} onChange={e => setForm(f => ({ ...f, company_rep_phone: e.target.value }))} dir="ltr" className="text-left" />
+                <PhoneInput value={form.company_rep_phone} onChange={v => setForm(f => ({ ...f, company_rep_phone: v }))} />
               </div>
             </div>
           )}

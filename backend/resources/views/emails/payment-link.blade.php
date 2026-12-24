@@ -114,7 +114,7 @@
                         {{ $officeName }}
                         @if ($officePhone)
                             <br>
-                            <span style="direction:ltr; unicode-bidi:embed;">{{ $officePhone }}</span>
+                            <span style="direction:ltr; unicode-bidi:embed;">{{ \App\Support\Phone::display($officePhone) }}</span>
                         @endif
                         <br>
                         إذا وصلتك هذه الرسالة بالخطأ، تجاهلها ولا تستخدم الرابط.

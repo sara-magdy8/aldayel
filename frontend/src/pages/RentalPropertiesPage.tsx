@@ -28,6 +28,7 @@ import PropertyProspectsDialog from '@/components/PropertyProspectsDialog';
 import { formatDateTime } from '@/lib/utils';
 import { downloadPropertyPdf } from '@/lib/propertyPdf';
 import { Label } from '@/components/ui/label';
+import { formatPhone, telHref } from '@/lib/phone';
 
 /**
  * Colour per الحالة: the badge, its dot, and the stripe at the start of the row.
@@ -777,7 +778,7 @@ const RentalPropertiesPage = () => {
                       <TableCell className="font-medium">{r.client_name}</TableCell>
                       <TableCell dir="ltr" className="text-right">
                         {r.client_phone
-                          ? <a href={`tel:${r.client_phone}`} className="text-primary hover:underline">{r.client_phone}</a>
+                          ? <a href={telHref(r.client_phone)} className="text-primary hover:underline" dir="ltr">{formatPhone(r.client_phone)}</a>
                           : '-'}
                       </TableCell>
                       <TableCell>{r.category}</TableCell>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Models\PropertyProspect;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -30,6 +31,11 @@ class ClientController extends Controller
             $data['company_activity']  = null;
             $data['company_rep_name']  = null;
             $data['company_rep_phone'] = null;
+        }
+
+        // الجهة التي يمثلها belongs to مسؤول العقار only.
+        if ($type !== Client::TYPE_PROPERTY_MANAGER) {
+            $data['represented_entity'] = null;
         }
 
         return $data;
@@ -96,7 +102,7 @@ class ClientController extends Controller
      */
     public function options(Request $request)
     {
-        $limit   = is_numeric($request->limit) ? min(max((int) $request->limit, 0), 100) : 50;
+        $limit   = is_numeric($request->limit) ? min(max((int) $request->limit, 0), 500) : 50;
         $include = is_numeric($request->include) ? (int) $request->include : null;
 
         $base = fn () => Client::query()->select(['id', 'full_name', 'phone', 'type', 'created_at']);
@@ -114,6 +120,10 @@ class ClientController extends Controller
             }
             if ($vals = $this->mappedValues([Client::class, 'typeValue'], $request->type)) $query->whereIn('type', $vals);
             if ($vals = $this->mappedValues([Client::class, 'statusValue'], $request->status)) $query->whereIn('status', $vals);
+            // العملاء المحتملون picker: hide clients already added to this property by hand.
+            if (is_numeric($request->not_prospect_of)) {
+                $query->whereNotIn('id', PropertyProspect::where('property_id', (int) $request->not_prospect_of)->select('client_id'));
+            }
             // Excluded here so the prepended copy below is not a duplicate.
             if ($include) $query->where('id', '!=', $include);
 
@@ -186,6 +196,7 @@ class ClientController extends Controller
             'email'              => 'nullable|email|unique:clients,email',
             'type'               => ['required', Rule::in(Client::TYPES)],
             'company_activity'   => 'nullable|string|max:255',
+            'represented_entity' => 'nullable|string|max:255',
             'company_rep_name'   => 'required_if:type,' . Client::TYPE_COMPANY . '|nullable|string|max:255',
             'company_rep_phone'  => 'required_if:type,' . Client::TYPE_COMPANY . '|nullable|string|max:20',
             'responsible_user_id' => $this->responsibleUserRule(),
@@ -230,6 +241,7 @@ class ClientController extends Controller
             'email'             => 'nullable|email|unique:clients,email,' . $client->id,
             'type'              => ['sometimes', Rule::in(Client::TYPES)],
             'company_activity'  => 'nullable|string|max:255',
+            'represented_entity' => 'nullable|string|max:255',
             'company_rep_name'  => $repRule('company_rep_name') . '|string|max:255',
             'company_rep_phone' => $repRule('company_rep_phone') . '|string|max:20',
             'responsible_user_id' => $this->responsibleUserRule($client),

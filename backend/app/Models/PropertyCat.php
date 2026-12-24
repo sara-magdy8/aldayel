@@ -53,7 +53,8 @@ class PropertyCat extends Model
         return $this->users
             ->pluck('phone')
             ->filter(fn ($phone) => $phone !== null && trim((string) $phone) !== '')
-            ->map(fn ($phone) => trim((string) $phone))
+            ->map(fn ($phone) => \App\Support\Phone::display((string) $phone))
+            ->filter()
             ->unique()
             ->values()
             ->all();

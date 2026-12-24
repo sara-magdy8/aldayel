@@ -69,6 +69,8 @@ export interface Property {
   status: PropertyStatus;
   rent_amount?: number;
   price?: number;
+  /** مبلغ الإيراد — بيع only; required when حالة الاشغال includes "ايراد". */
+  income_amount?: number;
   conditions?: string;
   grace_period?: string;
   /** المستأجر — a client of type فرد / شركة. */
@@ -141,6 +143,8 @@ export interface Client {
   company_rep_name?: string;
   /** نشاط الشركة — optional, companies only. */
   company_activity?: string;
+  /** الجهة التي يمثلها — مسؤول العقار only, optional. */
+  represented_entity?: string;
   /** رقم هاتف ممثل الشركة — required when `type` is 'شركة', unused otherwise. */
   company_rep_phone?: string;
   /** الموظف المسؤول — optional system user looking after the client; null clears it. */

@@ -8,6 +8,7 @@ import { FileText } from 'lucide-react';
 import { SaleContract, SaleDocumentType } from '@/types';
 import { SALE_DOCUMENT_SLOTS } from '@/services/saleContracts';
 import { exportSaleContractPDF } from '@/lib/contractPdf';
+import { formatPhone } from '@/lib/phone';
 
 const statusColors: Record<string, string> = {
   'مسودة': 'bg-amber-100 text-amber-800',
@@ -58,7 +59,7 @@ const SaleContractViewDrawer: React.FC<Props> = ({ contract, onClose }) => {
           <Separator className="my-4" />
           <h4 className="font-bold text-sm mb-2 text-primary">بيانات المشتري</h4>
           <InfoRow label="الاسم" value={contract.buyer_name} />
-          <InfoRow label="الهاتف" value={contract.buyer_phone} />
+          <InfoRow label="الهاتف" value={formatPhone(contract.buyer_phone)} />
 
           <Separator className="my-4" />
           <h4 className="font-bold text-sm mb-2 text-primary">بيانات العقد</h4>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -67,15 +68,9 @@ const UserFormDialog: React.FC<UserFormDialogProps> = ({ open, onOpenChange, use
           </div>
           <div>
             <Label>رقم الهاتف</Label>
-            <Input
-              type="tel"
+            <PhoneInput
               value={form.phone}
-              onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
-              dir="ltr"
-              className="text-left"
-              placeholder="اختياري"
-              autoComplete="tel"
-              maxLength={30}
+              onChange={v => setForm(f => ({ ...f, phone: v }))}
             />
           </div>
           <div>

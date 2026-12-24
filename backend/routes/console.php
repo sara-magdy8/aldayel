@@ -39,11 +39,11 @@ Schedule::command(SendPaymentLinkReminders::class)
  * The command is idempotent — a contract it closes no longer matches — so an
  * overlapping or repeated run cannot double-apply anything.
  */
-Schedule::command(ExpireEndedRentalContracts::class, ['--reconcile'])
+/*Schedule::command(ExpireEndedRentalContracts::class, ['--reconcile'])
     ->dailyAt('00:00')
     ->timezone('Asia/Kuwait')
     ->withoutOverlapping();
-
+*/
 /**
  * Warn tenants whose rental contract is nearing its end date.
  *

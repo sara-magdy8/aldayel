@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Phone, User } from 'lucide-react';
 import { ClientRequest } from '@/types';
+import { formatPhone } from '@/lib/phone';
 
 const statusColors: Record<string, string> = {
   'جديد': 'bg-blue-100 text-blue-800',
@@ -50,7 +51,7 @@ const RequestViewDrawer: React.FC<RequestViewDrawerProps> = ({ request, onClose 
             <div className="flex-1">
               <p className="font-bold text-sm">{request.client_name}</p>
               <p className="text-xs text-muted-foreground flex items-center gap-1" dir="ltr">
-                <Phone size={12} /> {request.client_phone}
+                <Phone size={12} /> <span dir="ltr">{formatPhone(request.client_phone)}</span>
               </p>
             </div>
           </div>
@@ -69,7 +70,7 @@ const RequestViewDrawer: React.FC<RequestViewDrawerProps> = ({ request, onClose 
             <InfoRow label="المساحة" value={request.area ? `${request.area} م²` : undefined} />
             <InfoRow label="السعر" value={request.price != null ? `${request.price} د.ك` : undefined} />
             <InfoRow label="الوسيط" value={request.broker_name} />
-            <InfoRow label="رقم هاتف الوسيط" value={request.broker_phone_num} />
+            <InfoRow label="رقم هاتف الوسيط" value={formatPhone(request.broker_phone_num)} />
             <InfoRow label="الملاحظات" value={request.notes} />
             <InfoRow label="تاريخ الطلب" value={request.created_at} />
           </div>

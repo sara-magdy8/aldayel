@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { toast } from 'sonner';
@@ -80,7 +81,7 @@ const QuickAddClientDialog: React.FC<QuickAddClientDialogProps> = ({ open, onOpe
           </div>
           <div>
             <Label>رقم الهاتف *</Label>
-            <Input value={phone} onChange={e => setPhone(e.target.value)} dir="ltr" className="text-left" />
+            <PhoneInput value={phone} onChange={setPhone} />
           </div>
           <div>
             <Label>البريد الإلكتروني</Label>
@@ -116,7 +117,7 @@ const QuickAddClientDialog: React.FC<QuickAddClientDialogProps> = ({ open, onOpe
               </div>
               <div>
                 <Label>رقم هاتف الممثل *</Label>
-                <Input value={repPhone} onChange={e => setRepPhone(e.target.value)} dir="ltr" className="text-left" />
+                <PhoneInput value={repPhone} onChange={setRepPhone} />
               </div>
             </div>
           )}

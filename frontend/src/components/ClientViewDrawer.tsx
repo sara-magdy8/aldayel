@@ -4,6 +4,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Client, ClientRequest, Collection, Property } from '@/types';
+import { formatPhone } from '@/lib/phone';
 
 const statusColors: Record<string, string> = {
   'نشط': 'bg-green-100 text-green-800',
@@ -79,12 +80,13 @@ const ClientViewDrawer: React.FC<ClientViewDrawerProps> = ({
         </SheetHeader>
         <ScrollArea className="flex-1 min-h-0 px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <div className="space-y-1">
-            <InfoRow label="رقم الهاتف" value={client.phone} />
+            <InfoRow label="رقم الهاتف" value={formatPhone(client.phone)} />
             <InfoRow label="البريد الإلكتروني" value={client.email} />
             <InfoRow label="نوع العميل" value={client.type} />
             <InfoRow label="نشاط الشركة" value={client.company_activity} />
+            <InfoRow label="الجهة التي يمثلها" value={client.represented_entity} />
             <InfoRow label="اسم ممثل الشركة" value={client.company_rep_name} />
-            <InfoRow label="رقم هاتف الممثل" value={client.company_rep_phone} />
+            <InfoRow label="رقم هاتف الممثل" value={formatPhone(client.company_rep_phone)} />
             <InfoRow label="الموظف المسؤول" value={client.responsible_user_name} />
             <InfoRow label="الحالة" value={client.status} />
             <InfoRow label="الملاحظات" value={client.notes} />

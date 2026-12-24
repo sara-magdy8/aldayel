@@ -11,7 +11,7 @@ class Client extends Model
 
     protected $fillable = [
         'full_name', 'phone', 'email', 'type',
-        'company_activity', 'company_rep_name', 'company_rep_phone',
+        'company_activity', 'represented_entity', 'company_rep_name', 'company_rep_phone',
         'responsible_user_id', 'notes', 'status'
     ];
 
@@ -23,6 +23,8 @@ class Client extends Model
         2 => 'وسيط',
         3 => 'مسؤول العقار',
     ];
+
+    public const TYPE_PROPERTY_MANAGER = 'مسؤول العقار';
 
     /** The only type that carries representative data. */
     public const TYPE_COMPANY = 'شركة';
